@@ -1,8 +1,21 @@
 import axios from 'axios';
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+// Default gateway URL and direct service fallback
+const DEFAULT_GATEWAY_URL = 'http://localhost:8080';
+const DEFAULT_DIRECT_AUTH_URL = 'http://localhost:8081';
 
-// Global state trackers for connectivity
+export const getStoredApiBaseUrl = () => {
+  return localStorage.getItem('api_target_url') || import.meta.env.VITE_API_BASE_URL || DEFAULT_GATEWAY_URL;
+};
+
+export const setStoredApiBaseUrl = (url) => {
+  localStorage.setItem('api_target_url', url);
+  axiosClient.defaults.baseURL = url;
+};
+
+export const API_BASE_URL = getStoredApiBaseUrl();
+
+// Global connectivity trackers
 let isLiveGatewayReachable = true;
 const listeners = new Set();
 
@@ -20,19 +33,20 @@ const notifyStatusChange = (status) => {
 };
 
 const axiosClient = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 7000,
+  baseURL: getStoredApiBaseUrl(),
+  timeout: 5000,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
   },
 });
 
-// Request interceptor: attach bearer token
+// Request interceptor: dynamically use current baseURL and attach token
 axiosClient.interceptors.request.use(
   (config) => {
+    config.baseURL = getStoredApiBaseUrl();
     const token = localStorage.getItem('token');
-    if (token) {
+    if (token && !token.startsWith('DEMO_JWT_')) {
       config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
@@ -40,14 +54,41 @@ axiosClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor: handle token expiration and network errors
+// Response interceptor: handle automatic fallback between Port 8080 and 8081
 axiosClient.interceptors.response.use(
   (response) => {
     notifyStatusChange(true);
     return response;
   },
-  (error) => {
-    if (error.code === 'ECONNABORTED' || error.message?.includes('Network Error') || !error.response) {
+  async (error) => {
+    const config = error.config;
+    const isNetworkError =
+      error.code === 'ECONNABORTED' ||
+      error.message?.includes('Network Error') ||
+      error.message?.includes('ERR_CONNECTION_REFUSED') ||
+      !error.response;
+
+    // If request to port 8080 failed due to connection refused, and not retried yet, try port 8081 directly for auth/user
+    if (
+      isNetworkError &&
+      !config._retry &&
+      (config.baseURL.includes(':8080') || config.url?.includes('/api/v1/auth') || config.url?.includes('/api/v1/users'))
+    ) {
+      config._retry = true;
+      try {
+        config.baseURL = DEFAULT_DIRECT_AUTH_URL;
+        const retryResponse = await axios(config);
+        // If 8081 succeeded, remember it for subsequent calls
+        setStoredApiBaseUrl(DEFAULT_DIRECT_AUTH_URL);
+        notifyStatusChange(true);
+        return retryResponse;
+      } catch (retryErr) {
+        notifyStatusChange(false);
+        return Promise.reject(retryErr);
+      }
+    }
+
+    if (isNetworkError) {
       notifyStatusChange(false);
     }
     return Promise.reject(error);
