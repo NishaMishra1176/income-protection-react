@@ -1,0 +1,263 @@
+/**
+ * Isolated Mock Data for Coverly Academic Prototype
+ * Used when running in Demo Mode or when microservices are pending implementation.
+ */
+
+export const MOCK_USER = {
+  id: 101,
+  username: 'nisha_mishra',
+  email: 'nisha.mishra@example.com',
+  firstName: 'Nisha',
+  lastName: 'Mishra',
+  phoneNumber: '+91 98765 43210',
+  roles: ['ROLE_USER'],
+  employment: {
+    company: 'Fintech Solutions India Pvt Ltd',
+    designation: 'Senior Frontend Engineer',
+    monthlySalary: 75000,
+    experienceYears: 4.5,
+    sector: 'IT / Software',
+    employmentType: 'Full-time Permanent',
+    panNumber: 'ABCDE1234F',
+    uanNumber: '100987654321',
+  },
+  eligibility: {
+    status: 'Eligible',
+    score: 88,
+    maxEligibleBenefit: 45000,
+    waitingPeriodDays: 30,
+    verificationStatus: 'Verified (Simulated)',
+  },
+};
+
+export const MOCK_PLANS = [
+  {
+    id: 'plan-starter',
+    name: 'Starter Income Shield',
+    badge: 'Starter',
+    badgeColor: 'emerald',
+    monthlyPremium: 349,
+    maxMonthlyBenefit: 25000,
+    durationMonths: 3,
+    maxTotalBenefit: 75000,
+    waitingPeriod: '45 Days',
+    coverageRatio: '50% of salary',
+    description: 'Essential baseline protection tailored for early-career salaried professionals facing involuntary layoff.',
+    features: [
+      '₹25,000/mo payout for up to 3 months',
+      'Covers corporate downsizing & company restructuring',
+      'Digital automated claim processing simulation',
+      'Basic career transition resume review assistance',
+      'No medical checkup required',
+    ],
+    recommended: false,
+  },
+  {
+    id: 'plan-plus',
+    name: 'Plus Professional Guard',
+    badge: 'Most Popular',
+    badgeColor: 'indigo',
+    monthlyPremium: 699,
+    maxMonthlyBenefit: 50000,
+    durationMonths: 3,
+    maxTotalBenefit: 150000,
+    waitingPeriod: '30 Days',
+    coverageRatio: '65% of salary',
+    description: 'Balanced comprehensive cover for mid-level professionals to manage EMI and household expenses during job loss.',
+    features: [
+      '₹50,000/mo payout for up to 3 months',
+      'Covers involuntary redundancy & layoffs',
+      'Priority claims desk evaluation',
+      'Re-skilling stipend allowance of ₹10,000',
+      'Career coaching and curated hiring network access',
+    ],
+    recommended: true,
+  },
+  {
+    id: 'plan-executive',
+    name: 'Executive Safety Net',
+    badge: 'Extended Cover',
+    badgeColor: 'purple',
+    monthlyPremium: 1199,
+    maxMonthlyBenefit: 80000,
+    durationMonths: 6,
+    maxTotalBenefit: 480000,
+    waitingPeriod: '30 Days',
+    coverageRatio: '75% of salary',
+    description: 'Extended multi-quarter financial buffer for senior specialists and executives with higher fixed commitments.',
+    features: [
+      '₹80,000/mo payout for up to 6 continuous months',
+      'Covers corporate restructuring, mergers & layoffs',
+      'Dedicated case manager and fast-track review',
+      'Executive outplacement counseling simulation',
+      'Emergency health insurance continuity add-on',
+    ],
+    recommended: false,
+  },
+];
+
+export const MOCK_POLICIES = [
+  {
+    id: 'POL-2026-8812',
+    planId: 'plan-plus',
+    planName: 'Plus Professional Guard',
+    status: 'Active',
+    monthlyPremium: 699,
+    monthlyBenefit: 50000,
+    durationMonths: 3,
+    totalCoverage: 150000,
+    startDate: '2026-09-01',
+    renewalDate: '2027-08-31',
+    nextBillingDate: '2026-11-01',
+    waitingPeriodEnd: '2026-10-01',
+    nominee: {
+      name: 'Rohan Mishra',
+      relation: 'Spouse',
+      phone: '+91 98765 00000',
+    },
+    coveredEvent: 'Involuntary Job Loss / Corporate Restructuring',
+    documentsUrl: '#',
+  },
+];
+
+export const MOCK_CLAIMS = [
+  {
+    id: 'CLM-2026-9041',
+    policyId: 'POL-2026-8812',
+    planName: 'Plus Professional Guard',
+    claimType: 'Corporate Restructuring / Layoff',
+    jobLossDate: '2026-10-10',
+    submissionDate: '2026-10-12',
+    claimedAmount: 50000,
+    approvedAmount: null,
+    status: 'Under Review',
+    reasonDescription: 'Company underwent organizational restructuring resulting in workforce reduction in the product engineering division.',
+    documents: [
+      { name: 'Relieving_Letter_Restructure.pdf', size: '1.2 MB', verified: true },
+      { name: 'Last_3_Months_Payslips.pdf', size: '2.8 MB', verified: true },
+    ],
+    timeline: [
+      { step: 'Claim Submitted', date: '12 Oct 2026 10:30 AM', status: 'completed', note: 'Claim received via portal' },
+      { step: 'AI Document Parsing', date: '12 Oct 2026 10:32 AM', status: 'completed', note: 'Payslips and relieving notice verified for authenticity' },
+      { step: 'Eligibility & Waiting Period Check', date: '13 Oct 2026 02:15 PM', status: 'completed', note: 'Policy active > 30 days, criteria met' },
+      { step: 'Underwriter Review', date: '14 Oct 2026', status: 'in-progress', note: 'Assigned to Claims Officer' },
+      { step: 'Final Disbursement', date: 'Pending', status: 'pending', note: 'Direct benefit transfer to bank account' },
+    ],
+  },
+  {
+    id: 'CLM-2026-7120',
+    policyId: 'POL-2026-8812',
+    planName: 'Plus Professional Guard',
+    claimType: 'Employment Verification & Pre-claim Audit',
+    jobLossDate: '2026-08-15',
+    submissionDate: '2026-08-18',
+    claimedAmount: 25000,
+    approvedAmount: 25000,
+    status: 'Approved',
+    reasonDescription: 'Verification test claim during sandbox onboarding.',
+    documents: [
+      { name: 'Sample_Verification_Notice.pdf', size: '0.8 MB', verified: true }
+    ],
+    timeline: [
+      { step: 'Claim Submitted', date: '18 Aug 2026', status: 'completed', note: 'Test submission' },
+      { step: 'AI Document Parsing', date: '18 Aug 2026', status: 'completed', note: 'Validated successfully' },
+      { step: 'Underwriter Review', date: '19 Aug 2026', status: 'completed', note: 'Approved in demonstration sandbox' },
+      { step: 'Final Disbursement', date: '20 Aug 2026', status: 'completed', note: 'Simulated payout completed' },
+    ],
+  },
+];
+
+export const MOCK_PAYMENTS = [
+  {
+    id: 'TXN-2026-10492',
+    invoiceNumber: 'INV-2026-1002',
+    policyId: 'POL-2026-8812',
+    planName: 'Plus Professional Guard',
+    amount: 699,
+    date: '2026-10-01',
+    method: 'UPI AutoPay (Simulated)',
+    status: 'Paid',
+    ledgerEntryId: 'LED-99823',
+    receiptUrl: '#',
+  },
+  {
+    id: 'TXN-2026-09411',
+    invoiceNumber: 'INV-2026-0901',
+    policyId: 'POL-2026-8812',
+    planName: 'Plus Professional Guard',
+    amount: 699,
+    date: '2026-09-01',
+    method: 'NetBanking (Simulated)',
+    status: 'Paid',
+    ledgerEntryId: 'LED-99104',
+    receiptUrl: '#',
+  },
+];
+
+export const MOCK_LEDGER = [
+  {
+    id: 'LED-99823',
+    timestamp: '2026-10-01T04:30:00Z',
+    transactionType: 'PREMIUM_CREDIT',
+    accountRef: 'ESCROW-POOL-01',
+    amount: 699.00,
+    balanceAfter: 245600.00,
+    description: 'Monthly premium collection for Policy POL-2026-8812',
+    status: 'POSTED',
+  },
+  {
+    id: 'LED-99104',
+    timestamp: '2026-09-01T05:12:00Z',
+    transactionType: 'PREMIUM_CREDIT',
+    accountRef: 'ESCROW-POOL-01',
+    amount: 699.00,
+    balanceAfter: 244901.00,
+    description: 'Initial premium allocation for Policy POL-2026-8812',
+    status: 'POSTED',
+  },
+  {
+    id: 'LED-98440',
+    timestamp: '2026-08-20T10:00:00Z',
+    transactionType: 'CLAIM_DISBURSEMENT',
+    accountRef: 'RESERVE-FUND-01',
+    amount: -25000.00,
+    balanceAfter: 244202.00,
+    description: 'Disbursement for Approved Claim CLM-2026-7120',
+    status: 'POSTED',
+  },
+];
+
+export const MOCK_NOTIFICATIONS = [
+  {
+    id: 'notif-1',
+    title: 'Claim Update: CLM-2026-9041',
+    message: 'Your claim documents were verified by the AI parsing system. Case is currently with underwriter review.',
+    timestamp: '2 hours ago',
+    type: 'claim',
+    read: false,
+  },
+  {
+    id: 'notif-2',
+    title: 'Premium Payment Confirmed',
+    message: 'Monthly premium of ₹699 for Plus Professional Guard was credited successfully.',
+    timestamp: '1 Oct 2026',
+    type: 'billing',
+    read: true,
+  },
+  {
+    id: 'notif-3',
+    title: 'Policy Protection Active',
+    message: 'Your 30-day waiting period has ended. Full coverage of ₹50,000/month is now live.',
+    timestamp: '1 Oct 2026',
+    type: 'policy',
+    read: true,
+  },
+  {
+    id: 'notif-4',
+    title: 'Welcome to Coverly Platform',
+    message: 'Thank you for registering. Explore the Premium Calculator to tailor your safety net.',
+    timestamp: '1 Sep 2026',
+    type: 'system',
+    read: true,
+  },
+];
