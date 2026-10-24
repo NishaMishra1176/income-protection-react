@@ -220,10 +220,10 @@ export const AvailablePlansPage = () => {
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[10px] text-amber-900 flex items-start gap-2">
-                <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[10px] text-slate-600 flex items-start gap-2">
+                <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0 mt-0.5" />
                 <span>
-                  Academic prototype: Simulated enrollment. No actual credit card or bank credentials are required or processed.
+                  Automatic Debit Setup: By activating coverage, your monthly premium is reserved via recurring auto-pay. You can modify coverage or nominee details anytime from your dashboard.
                 </span>
               </div>
 

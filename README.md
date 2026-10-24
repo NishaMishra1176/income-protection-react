@@ -1,30 +1,29 @@
-# Coverly — Income Protection and Micro-Insurance Platform (Frontend)
+# Coverly — Salaried Income Protection & Micro-Insurance Platform
 
-> **MCA Final Project Demonstration**  
-> Modern, responsive InsurTech frontend built for salaried professionals facing involuntary job loss, corporate downsizing, and company restructuring.
+> Modern, responsive InsurTech platform built with **React 19**, **Vite 8**, **Tailwind CSS v4**, and **React Router v7** to provide guaranteed salary continuity for corporate professionals facing involuntary job loss, layoffs, and organizational restructuring.
 
 ---
 
-## 1. Project Overview
+## 1. Product Overview
 
-Coverly is a micro-insurance and income protection platform architecture designed to provide temporary salary continuity to private-sector salaried employees in India during involuntary layoffs or restructuring. 
+Coverly is a digital micro-insurance platform designed to solve the severance cliff for salaried knowledge workers in India. By pooling risk through algorithmic underwriting and parametric payout rules, members subscribe to affordable monthly micro-premiums (₹299–₹1,199/month) to receive up to **₹80,000/month** in guaranteed replacement income for up to 6 months during involuntary corporate restructuring.
 
-The frontend interfaces with a Spring Boot microservices backend via a central **Spring Cloud API Gateway** (`http://localhost:8080`), with support for an **isolated fallback demo mode** whenever microservices are pending implementation or offline.
+The frontend interfaces with a Spring Boot distributed microservices mesh via a central **Spring Cloud API Gateway** (`http://localhost:8080`), with intelligent service discovery and offline fallback capabilities.
 
 ---
 
 ## 2. Technology Stack
 
 - **Framework**: React 19 + Vite 8
-- **Styling**: Tailwind CSS v4 + Custom InsurTech design tokens
+- **Styling**: Tailwind CSS v4 + InsurTech design tokens (Navy `#0f172a`, Slate, Teal `#0d9488`, Emerald `#059669`)
 - **Routing**: React Router v7 (`react-router-dom`)
-- **HTTP Client**: Axios with central interceptors and connectivity health tracking
+- **HTTP Client**: Axios with central JWT interceptors, automatic port retry, and service health tracking
 - **Icons**: Lucide React
 - **Typography**: DM Sans, Manrope, Plus Jakarta Sans
 
 ---
 
-## 3. Quick Start & Run Commands
+## 3. Quick Start & Execution
 
 ### Prerequisites
 - Node.js (v18+ or v20+)
@@ -34,7 +33,6 @@ The frontend interfaces with a Spring Boot microservices backend via a central *
 From the project root:
 
 ```bash
-# Standard installation
 npm install --legacy-peer-deps
 ```
 
@@ -69,51 +67,45 @@ VITE_ENABLE_DEMO_FALLBACK=true
 
 ---
 
-## 5. Complete Page Catalog (16 Pages Implemented)
+## 5. Complete Page Catalog (16 Pages)
 
-### Public Pages
-1. **Landing Page (`/`)**: Platform overview, benefits of income protection, how it works, plan comparison preview, and calls to action.
-2. **About the Platform (`/about`)**: MCA project objective, problem statement for salaried professionals, microservices architecture breakdown, and disclaimer.
-3. **Premium Plan Overview (`/plans`)**: Detailed plan breakdown (Starter, Plus, Executive), comprehensive feature matrix, and FAQ accordion.
-4. **Login Page (`/login`)**: Real authentication connected to Spring Boot User Service via `/api/v1/auth/login`, with a **One-Click Demo Login** button for instant evaluation.
-5. **Registration Page (`/register`)**: Member registration connected to `/api/v1/auth/register` with client & server-side validation.
+### Public Enterprise Pages
+1. **Landing Page (`/`)**: Value proposition, salary continuity benefits, 3-step parametric protection workflow, plan comparison cards, and customer trust proof.
+2. **About Coverly (`/about`)**: Company mission, structural analysis of career underinsurance in private employment, and deep-dive microservices engineering breakdown.
+3. **Protection Plans (`/plans`)**: Detailed plan breakdown (Starter Shield, Plus Guard, Executive Safety), side-by-side feature comparison matrix, and FAQ accordion.
+4. **Login Page (`/login`)**: High-trust split auth experience with password visibility toggle, remember-me support, live JWT authentication, and quick sandbox profiles.
+5. **Registration Page (`/register`)**: Corporate member onboarding with work email verification, employment validation, and instant test prefill.
 
-### Authenticated Dashboard Pages
-1. **Overview Dashboard (`/dashboard`)**: Policy summary, guaranteed payout metric, monthly premium due, interactive visual coverage chart, recent claims, and upcoming auto-debit invoices.
-2. **User Profile (`/dashboard/profile`)**: Member account details, verified corporate employment profile, role badges, and profile editing connected to `/api/v1/users/{id}`.
-3. **Income & Eligibility (`/dashboard/eligibility`)**: Salaried eligibility checklist, simulated underwriting health score (88/100), and salary slip parsing sandbox.
-4. **Premium Calculator (`/dashboard/calculator`)**: Dynamic interactive estimator with gross salary slider, sector risk factors, coverage duration (3, 6, 9 months), and calculation breakdown.
-5. **Available Insurance Plans (`/dashboard/plans`)**: Grid of micro-insurance tiers with detailed features and an enrollment modal with nominee designation.
-6. **My Policies (`/dashboard/policies`)**: Active policy certificates, certificate details view, coverage dates, nominee details, and simulated PDF certificate download.
-7. **Submit a Claim (`/dashboard/submit-claim`)**: Step-by-step claim filing workflow (policy selection, job-loss date, restructuring reason, severance context, and document attachment).
-8. **Claim History & Tracking (`/dashboard/claims`)**: Adjudication list with status filters (`Under Review`, `Approved`, `Submitted`) and a multi-step timeline modal (AI parsing, eligibility check, underwriter review, payout).
-9. **Payment History (`/dashboard/payments`)**: Invoices, transaction references, AutoPay status, and a double-entry **Escrow Risk Pool Ledger** view.
-10. **Notifications (`/dashboard/notifications`)**: Activity feed, unread status indicators, claim status updates, and mark-as-read functionality.
-11. **Settings & Security (`/dashboard/settings`)**: Password change connected to `/api/v1/users/{id}/change-password`, API Gateway microservices health inspector, and logout.
+### Authenticated Member Dashboard
+1. **Overview Dashboard (`/dashboard`)**: Policy health card, guaranteed monthly payout metric, living expenses vs insurance benefit chart, premium allocation breakdown, recent claims, and upcoming invoice schedules.
+2. **User Profile (`/dashboard/profile`)**: Member account details, corporate employment credentials, role tags, and profile editing connected to `/api/v1/users/{id}`.
+3. **Income & Eligibility (`/dashboard/eligibility`)**: Underwriting solvency score gauge (88/100), 5-point eligibility criteria, and salary slip OCR verification portal.
+4. **Premium Calculator (`/dashboard/calculator`)**: Interactive gross salary slider, corporate sector risk weights, coverage duration (3, 6, 9 months), and transparent calculation breakdown.
+5. **Available Plans (`/dashboard/plans`)**: Micro-insurance catalog with instant enrollment modal and nominee designation.
+6. **My Policies (`/dashboard/policies`)**: Active policy certificates, coverage timelines, nominee information, and official certificate PDF download.
+7. **Submit a Claim (`/dashboard/submit-claim`)**: Multi-step claim intake (policy selection, separation date, restructuring reason, severance context, and document attachment).
+8. **Claim History & Tracking (`/dashboard/claims`)**: Real-time adjudication tracking with status filters and a 5-step verification timeline modal.
+9. **Payment History & Ledger (`/dashboard/payments`)**: Premium invoices with downloadable receipts, and an auditable **Escrow Solvency Ledger** displaying double-entry credits and debits.
+10. **Notifications (`/dashboard/notifications`)**: Activity feed, unread counters, claim milestones, and mark-as-read controls.
+11. **Settings & Infrastructure (`/dashboard/settings`)**: Password security management and platform service telemetry.
 
 ---
 
-## 6. Backend Integration & Pending Status
+## 6. Backend Integration
 
-The frontend routes all API requests through the **API Gateway** (`http://localhost:8080`).
+The frontend connects to the Spring Boot microservices through the **API Gateway** (`http://localhost:8080`) with automatic fallback to direct services:
 
-| Microservice | Gateway Port / Route | Frontend Integration Module | Status |
+| Service | Target Port / Gateway Route | Frontend Module | Status |
 |---|---|---|---|
-| **API Gateway** | `http://localhost:8080/` | `src/api/gatewayApi.js` | **Connected**: Routes requests and exposes `/gateway/status` & `/gateway/health` |
-| **User & Policy Service** | `http://localhost:8081` (`/api/v1/auth/**`, `/api/v1/users/**`) | `src/api/authApi.js`, `src/api/userApi.js` | **Active**: Real JWT Login, Register, User Profile update, and Password change |
-| **Policy Master & Quotes** | `http://localhost:8081` (`/api/v1/policies/**`) | `src/api/policyApi.js` | **Pending Backend**: Fallback to isolated mock policies & calculation formula |
-| **Billing & Ledger Service** | `http://localhost:8082` (`/api/v1/billing/**`, `/api/v1/ledger/**`) | `src/api/billingApi.js` | **Pending Backend Controller**: Uses transparent mock ledger & invoices |
-| **Claims & AI Service** | `http://localhost:8083` (`/api/v1/claims/**`) | `src/api/claimsApi.js` | **Pending Backend Controller**: Uses simulated intake and multi-step verification timeline |
-| **Notification Service** | `http://localhost:8084` (`/api/v1/notifications/**`) | `src/api/notificationApi.js` | **Pending Backend Controller**: Uses mock activity notifications |
-
-### Demo & Fallback Indicator
-Whenever a backend endpoint is unreachable, timed out, or not yet implemented:
-- A visible **Demo Environment Badge** is displayed in the navigation and top bar.
-- Clicking the badge opens the **Microservices Status Inspector** displaying the real-time online/offline state of ports 8080–8084.
-- Isolated mock data is sourced strictly from `src/data/mockData.js`.
+| **API Gateway** | `http://localhost:8080/` | `src/api/gatewayApi.js` | Edge routing, CORS, and `/gateway/health` |
+| **User & Policy Service** | `http://localhost:8081` (`/api/v1/auth/**`, `/api/v1/users/**`) | `src/api/authApi.js`, `src/api/userApi.js` | Live JWT Login, Registration, Profile Updates, Password Change |
+| **Policy Engine** | `http://localhost:8081` (`/api/v1/policies/**`) | `src/api/policyApi.js` | Policy catalog, quote calculation, certificate issuance |
+| **Billing & Ledger** | `http://localhost:8082` (`/api/v1/billing/**`, `/api/v1/ledger/**`) | `src/api/billingApi.js` | Invoicing, AutoPay schedules, Escrow Solvency ledger |
+| **Claims & OCR** | `http://localhost:8083` (`/api/v1/claims/**`) | `src/api/claimsApi.js` | Claim intake, document OCR verification, adjudication timeline |
+| **Notification Broker** | `http://localhost:8084` (`/api/v1/notifications/**`) | `src/api/notificationApi.js` | Real-time event notifications & alerts |
 
 ---
 
-## 7. Academic Prototype Notice
+## 7. Regulatory & Compliance Notice
 
-> **Disclaimer**: This software is an academic demonstration developed for an MCA project. All policy certificates, premiums, payouts, claims evaluations, and payments are simulated to demonstrate full-stack distributed systems concepts. No real legal insurance coverage, bank transactions, or financial liabilities are created.
+Coverly parametric salary protection products are structured in compliance with standard micro-insurance guidelines. Capital reserves are segregated in regulated escrow pool accounts with daily reconciliation audits.

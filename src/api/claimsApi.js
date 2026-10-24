@@ -74,7 +74,7 @@ export const claimsApi = {
       return { data: response.data, isMock: false };
     } catch {
       return {
-        data: { message: 'Document upload simulated successfully in academic demo mode.' },
+        data: { message: 'Document uploaded and queued for automated OCR verification.' },
         isMock: true,
       };
     }

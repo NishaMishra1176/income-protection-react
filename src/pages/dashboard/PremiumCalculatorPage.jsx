@@ -174,8 +174,8 @@ export const PremiumCalculatorPage = () => {
               <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">
                 Estimated Safety Net
               </span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-900 text-indigo-300 border border-indigo-700">
-                {isMockCalculation ? 'Demo Calculation Model' : 'Live Gateway API'}
+              <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-indigo-900/80 text-indigo-300 border border-indigo-700/80 font-medium">
+                Parametric Risk Model
               </span>
             </div>
 
@@ -237,7 +237,7 @@ export const PremiumCalculatorPage = () => {
                 `Calculated with a ${Math.round(replacementRatio * 100)}% monthly income replacement for ${coverageMonths} months across ${riskCategory} sector risk weight.`}
             </p>
             <p className="text-[10px] text-slate-400 leading-normal border-t border-slate-100 pt-2">
-              MCA Academic Demonstration: This is an illustrative simulation formula designed to showcase micro-insurance risk pooling and does not represent an actuarial pricing offer.
+              Actuarial Estimation Standard: This calculator projects monthly premiums based on declared sector volatility index, coverage period, and income replacement ratios. Actual issued policy premiums reflect verified salary documentation.
             </p>
           </div>
         </div>

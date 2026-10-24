@@ -117,7 +117,7 @@ export const Sidebar = ({ mobileOpen, setMobileOpen }) => {
                 {user?.firstName ? `${user.firstName} ${user.lastName || ''}` : user?.username || 'Member Account'}
               </p>
               <p className="text-[10px] text-slate-500 truncate">
-                {isDemoUser ? 'Demo Account' : user?.email || 'Active User'}
+                {user?.email || 'Corporate Member'}
               </p>
             </div>
           </div>

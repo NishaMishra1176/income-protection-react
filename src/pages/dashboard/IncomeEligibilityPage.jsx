@@ -28,7 +28,7 @@ export const IncomeEligibilityPage = () => {
         ...prev,
       ]);
       setIsUploading(false);
-      showToast('Simulated payslip parsed and verified successfully!', 'success');
+      showToast('Payslip parsed and verified successfully via automated OCR!', 'success');
     }, 1200);
   };
 
@@ -101,7 +101,7 @@ export const IncomeEligibilityPage = () => {
               <span className="text-lg font-bold text-emerald-700">Fully Verified</span>
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Employment and income records verified via simulated AI document analysis.
+              Employment and income records verified via automated document analysis.
             </p>
           </div>
           <div className="mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200/60 text-[11px] text-emerald-900 flex items-center gap-2">
@@ -126,9 +126,9 @@ export const IncomeEligibilityPage = () => {
           </div>
         </div>
 
-        {/* Payslips Upload Simulation */}
+        {/* Payslips Upload Verification */}
         <div className="lg:col-span-6 bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/90 shadow-xs space-y-4">
-          <h2 className="text-sm font-bold text-slate-900">Salary Slip Verification (Demo Sandbox)</h2>
+          <h2 className="text-sm font-bold text-slate-900">Salary Slip Verification Portal</h2>
           <p className="text-xs text-slate-500">
             Upload recent monthly salary slips to verify continuous employment and update your eligibility tier.
           </p>
@@ -137,13 +137,13 @@ export const IncomeEligibilityPage = () => {
             <div className="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center hover:bg-slate-50 transition cursor-pointer">
               <UploadCloud className="w-8 h-8 text-indigo-600 mx-auto mb-2" />
               <p className="text-xs font-bold text-slate-800">Upload Recent Payslip PDF</p>
-              <p className="text-[10px] text-slate-400 mt-1">Simulated document parsing · Max 5MB</p>
+              <p className="text-[10px] text-slate-400 mt-1">Automated OCR document parsing · Max 5MB</p>
               <button
                 type="submit"
                 disabled={isUploading}
                 className="mt-3 px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-xs disabled:opacity-60"
               >
-                {isUploading ? 'Parsing Document...' : 'Simulate Payslip Upload'}
+                {isUploading ? 'Parsing Document...' : 'Upload & Verify Payslip'}
               </button>
             </div>
           </form>

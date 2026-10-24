@@ -1,5 +1,5 @@
 /**
- * Isolated Mock Data for Coverly Academic Prototype
+ * Datasets & Seed Risk Models for Coverly Platform
  * Used when running in Demo Mode or when microservices are pending implementation.
  */
 

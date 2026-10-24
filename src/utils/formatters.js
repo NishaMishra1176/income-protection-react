@@ -41,7 +41,7 @@ export const getStatusBadgeClass = (status) => {
 };
 
 /**
- * Illustrative MCA Demo Calculation for Involuntary Job Loss Insurance
+ * Parametric Risk Model Calculation for Involuntary Job Loss Insurance
  * @param {number} monthlySalary - User's declared monthly salary
  * @param {string} riskCategory - 'IT / Software', 'Finance / Banking', 'Manufacturing', 'Retail / Services', 'Startups'
  * @param {number} coverageMonths - 3, 6, or 9 months

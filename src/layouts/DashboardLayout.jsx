@@ -2,18 +2,14 @@ import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from '../components/dashboard/Sidebar';
 import DashboardHeader from '../components/dashboard/DashboardHeader';
-import AcademicDisclaimer from '../components/common/AcademicDisclaimer';
 
 export const DashboardLayout = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col selection:bg-indigo-500 selection:text-white">
-      {/* Top Academic Disclaimer Banner */}
-      <AcademicDisclaimer compact={true} />
-
+    <div className="min-h-screen bg-slate-50 flex flex-col selection:bg-indigo-600 selection:text-white">
       <div className="flex-1 flex">
-        {/* Sidebar */}
+        {/* Desktop Fixed Sidebar & Mobile Drawer */}
         <Sidebar mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />
 
         {/* Main Content Area */}

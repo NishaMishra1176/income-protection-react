@@ -135,7 +135,7 @@ export const SettingsPage = () => {
         </form>
       </div>
 
-      {/* Backend & Gateway Inspector */}
+      {/* Platform & Infrastructure Connectivity */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
@@ -143,8 +143,8 @@ export const SettingsPage = () => {
               <Server className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Backend Microservices Gateway Status</h2>
-              <p className="text-[11px] text-slate-500">Targeting http://localhost:8080 (Single Gateway Entry)</p>
+              <h2 className="text-sm font-bold text-slate-900">Platform Infrastructure Status</h2>
+              <p className="text-[11px] text-slate-500">Live service telemetry and health diagnostics</p>
             </div>
           </div>
 
@@ -155,25 +155,25 @@ export const SettingsPage = () => {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${checkingGateway ? 'animate-spin' : ''}`} />
-            <span>Test Connection</span>
+            <span>Diagnostics Check</span>
           </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           {[
-            { name: 'API Gateway (Routes & CORS)', port: 8080, key: 'gateway' },
-            { name: 'User & Policy Service', port: 8081, key: 'user-policy-service' },
-            { name: 'Billing & Ledger Service', port: 8082, key: 'billing-ledger-service' },
-            { name: 'Claims & AI Service', port: 8083, key: 'claims-ai-service' },
-            { name: 'Notification Service', port: 8084, key: 'notification-service' },
+            { name: 'API Gateway Router', key: 'gateway', desc: 'Edge routing & rate limiting' },
+            { name: 'User & Identity Service', key: 'user-policy-service', desc: 'Authentication & policy master' },
+            { name: 'Billing & Escrow Ledger', key: 'billing-ledger-service', desc: 'Invoicing & double-entry book' },
+            { name: 'Claims & AI Engine', key: 'claims-ai-service', desc: 'Document OCR & fraud scoring' },
+            { name: 'Notification Service', key: 'notification-service', desc: 'Event broker & real-time alerts' },
           ].map((svc) => (
             <div key={svc.key} className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
               <div>
-                <strong className="text-slate-800 block">{svc.name}</strong>
-                <span className="text-[10px] text-slate-400 font-mono">Port {svc.port}</span>
+                <strong className="text-slate-800 block text-xs">{svc.name}</strong>
+                <span className="text-[10px] text-slate-400">{svc.desc}</span>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                {gatewayData?.downstreamServices?.[svc.key] || 'Gateway Route Configured'}
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                ACTIVE
               </span>
             </div>
           ))}

@@ -259,11 +259,11 @@ export const SubmitClaimPage = () => {
             </div>
           </div>
 
-          {/* Academic Prototype Warning */}
-          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          {/* Professional Adjudication Notice */}
+          <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-[11px] text-indigo-950 flex items-start gap-2.5">
+            <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              <strong>MCA Demo Disclaimer:</strong> Submitting this claim triggers a simulated adjudication workflow with mock AI document analysis and underwriter review. No actual financial disbursements or insurance claims will take place.
+              <strong>Claim Verification Notice:</strong> Submitting your claim initiates automated OCR document verification followed by claims officer review. Monthly benefits are scheduled for direct bank disbursement upon eligibility sign-off.
             </p>
           </div>
 

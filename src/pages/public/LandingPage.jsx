@@ -46,13 +46,13 @@ export const LandingPage = () => {
                 <span>Protect Your Income</span>
                 <ArrowRight className="w-4 h-4 text-indigo-300" />
               </Link>
-              <button
-                onClick={demoLogin}
+              <Link
+                to="/calculator"
                 className="inline-flex items-center gap-2 px-5 py-3.5 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm rounded-xl border border-slate-300 shadow-xs transition"
               >
                 <Sparkles className="w-4 h-4 text-indigo-600" />
-                <span>Explore Interactive Demo</span>
-              </button>
+                <span>Estimate Coverage & Premium</span>
+              </Link>
             </div>
 
             {/* Micro stats */}
@@ -296,21 +296,21 @@ export const LandingPage = () => {
               Ready to secure your financial continuity?
             </h2>
             <p className="text-sm text-slate-300 leading-relaxed">
-              Experience the complete micro-insurance and claims workflow built with Spring Boot microservices and React.
+              Activate peace of mind with tailored monthly micro-premiums, automated underwriting, and guaranteed salary continuity.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Link
                 to="/register"
                 className="px-6 py-3 bg-white hover:bg-slate-100 text-slate-900 font-semibold text-xs rounded-xl shadow-md transition"
               >
-                Create Member Account
+                Enroll Now
               </Link>
-              <button
-                onClick={demoLogin}
+              <Link
+                to="/plans"
                 className="px-6 py-3 bg-indigo-600/80 hover:bg-indigo-600 text-white font-semibold text-xs rounded-xl transition border border-indigo-400/40"
               >
-                Try Quick Demo Mode
-              </button>
+                Compare All Plans
+              </Link>
             </div>
           </div>
         </div>

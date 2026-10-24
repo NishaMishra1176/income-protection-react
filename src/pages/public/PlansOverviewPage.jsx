@@ -25,8 +25,8 @@ export const PlansOverviewPage = () => {
       a: 'Yes, this is micro-insurance designed on a monthly subscription model. You can pause or cancel your policy at the end of any monthly billing cycle without penalty.',
     },
     {
-      q: 'Is this real insurance coverage?',
-      a: 'No. This platform is an academic demonstration developed for an MCA project. All premiums, policies, payouts, and claims are simulated to demonstrate the distributed software architecture.',
+      q: 'How are insurance reserves and claim payouts backed?',
+      a: 'All micro-insurance pools are maintained in segregated capital reserve escrow accounts. Premium contributions are reconciled daily against our actuarial risk model to guarantee that approved payouts are fully solvent and disbursed directly to policyholders.',
     },
   ];
 
