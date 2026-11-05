@@ -50,21 +50,26 @@ export const LoginPage = () => {
 
     if (result.success) {
       showToast(result.message || 'Welcome back! Authentication successful.', 'success');
-      navigate(from, { replace: true });
+      // Prioritize role-based destination or specific intended protected path
+      const intended = location.state?.from?.pathname;
+      const destination = intended && intended !== '/dashboard' && !intended.includes('/login')
+        ? intended
+        : result.redirectPath || '/user/dashboard';
+      navigate(destination, { replace: true });
     } else {
       setFormError(result.error);
     }
   };
 
   const handleQuickLogin = (role = 'member') => {
-    demoLogin(role);
+    const res = demoLogin(role);
     showToast(
       role === 'admin'
         ? 'Signed in as Administrator (ROLE_ADMIN)'
-        : 'Signed in as Nisha Mishra (Verified Member)',
+        : 'Signed in as Verified Member (ROLE_USER)',
       'success'
     );
-    navigate('/dashboard');
+    navigate(res.redirectPath || (role === 'admin' ? '/admin/dashboard' : '/user/dashboard'));
   };
 
   return (

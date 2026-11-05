@@ -68,11 +68,16 @@ axiosClient.interceptors.response.use(
       error.message?.includes('ERR_CONNECTION_REFUSED') ||
       !error.response;
 
-    // If request to port 8080 failed due to connection refused, and not retried yet, try port 8081 directly for auth/user
+    // If request to port 8080 failed due to connection refused, and not retried yet, try port 8081 directly for user-policy-service
     if (
       isNetworkError &&
       !config._retry &&
-      (config.baseURL.includes(':8080') || config.url?.includes('/api/v1/auth') || config.url?.includes('/api/v1/users'))
+      (config.baseURL.includes(':8080') ||
+        config.url?.includes('/api/v1/auth') ||
+        config.url?.includes('/api/v1/users') ||
+        config.url?.includes('/api/v1/admin') ||
+        config.url?.includes('/api/v1/policies') ||
+        config.url?.includes('/api/v1/user-policies'))
     ) {
       config._retry = true;
       try {

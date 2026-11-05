@@ -105,7 +105,7 @@ export const RegisterPage = () => {
 
     if (result.success) {
       showToast('Account created successfully! Welcome to Coverly.', 'success');
-      navigate('/dashboard');
+      navigate(result.redirectPath || '/user/dashboard', { replace: true });
     } else {
       setClientError(result.error);
     }

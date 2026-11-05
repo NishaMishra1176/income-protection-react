@@ -1,0 +1,434 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Layers,
+  ShieldCheck,
+  CheckCircle2,
+  ArrowRight,
+  Info,
+  X,
+  AlertCircle,
+  Clock,
+  Sparkles,
+  User,
+  HeartHandshake,
+} from 'lucide-react';
+import policyApi from '../../api/policyApi';
+import { formatCurrency } from '../../utils/formatters';
+import { useNotification } from '../../context/NotificationContext';
+import LoadingSpinner from '../../components/common/LoadingSpinner';
+
+export const UserBrowsePoliciesPage = () => {
+  const [plans, setPlans] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedPlan, setSelectedPlan] = useState(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [isSubscribeModalOpen, setIsSubscribeModalOpen] = useState(false);
+
+  // Subscribe Form State
+  const [nomineeData, setNomineeData] = useState({
+    nomineeName: '',
+    nomineeRelationship: 'Spouse',
+  });
+  const [isSubscribing, setIsSubscribing] = useState(false);
+  const [subscribeError, setSubscribeError] = useState('');
+
+  const { showToast } = useNotification();
+  const navigate = useNavigate();
+
+  const fetchActivePlans = async () => {
+    setLoading(true);
+    try {
+      const res = await policyApi.getActivePolicies();
+      setPlans(res.data || []);
+    } catch (err) {
+      console.error('Failed to load active policies', err);
+      showToast('Could not load plans from backend.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchActivePlans();
+  }, []);
+
+  const handleOpenDetails = (plan) => {
+    setSelectedPlan(plan);
+    setIsDetailModalOpen(true);
+  };
+
+  const handleOpenSubscribe = (plan) => {
+    setSelectedPlan(plan);
+    setNomineeData({ nomineeName: '', nomineeRelationship: 'Spouse' });
+    setSubscribeError('');
+    setIsSubscribeModalOpen(true);
+  };
+
+  const handleSubscribeSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedPlan) return;
+    setSubscribeError('');
+
+    setIsSubscribing(true);
+    try {
+      await policyApi.subscribeToPolicy(selectedPlan.id, nomineeData);
+      showToast(`Congratulations! You have successfully enrolled in ${selectedPlan.name}.`, 'success');
+      setIsSubscribeModalOpen(false);
+      navigate('/user/policies');
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || 'Subscription failed.';
+      setSubscribeError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setIsSubscribing(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 animate-fade-in">
+      {/* Header */}
+      <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+              <Layers className="w-5 h-5" />
+            </span>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+              Browse Insurance Policies
+            </h1>
+          </div>
+          <p className="text-xs text-slate-500">
+            Explore curated income replacement plans designed for involuntary career disruption, layoffs, and medical recovery.
+          </p>
+        </div>
+
+        <div className="px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold self-start sm:self-auto">
+          <span>{plans.length} Active Plans Available</span>
+        </div>
+      </div>
+
+      {/* Plan Grid */}
+      {loading ? (
+        <div className="py-20 flex justify-center">
+          <LoadingSpinner label="Fetching available insurance plans from microservice..." />
+        </div>
+      ) : plans.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {plans.map((plan, index) => {
+            const isFeatured = index === 1; // Highlight the 2nd plan
+
+            return (
+              <div
+                key={plan.id}
+                className={`bg-white rounded-3xl p-6 border flex flex-col justify-between transition-all relative overflow-hidden ${
+                  isFeatured
+                    ? 'border-indigo-600 shadow-xl ring-2 ring-indigo-600/20'
+                    : 'border-slate-200/90 shadow-sm hover:shadow-md'
+                }`}
+              >
+                {isFeatured && (
+                  <div className="absolute top-0 right-0 bg-indigo-600 text-white text-[10px] font-extrabold px-3 py-1 rounded-bl-xl uppercase tracking-wider">
+                    Recommended
+                  </div>
+                )}
+
+                <div className="space-y-4">
+                  <div>
+                    <span className="text-[10px] font-bold tracking-wider uppercase text-indigo-600">
+                      Policy #{plan.id}
+                    </span>
+                    <h3 className="text-lg font-extrabold text-slate-900 tracking-tight mt-0.5">
+                      {plan.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
+                      {plan.description}
+                    </p>
+                  </div>
+
+                  {/* Pricing and Benefit Box */}
+                  <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 space-y-3">
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                        Monthly Premium
+                      </span>
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-2xl font-black text-slate-900">
+                          {formatCurrency(plan.monthlyPremium)}
+                        </span>
+                        <span className="text-xs text-slate-500">/ month</span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                          Monthly Benefit Payout
+                        </span>
+                        <span className="text-sm font-bold text-emerald-600">
+                          {formatCurrency(plan.monthlyIncomeBenefit)}
+                          <span className="text-[10px] font-normal text-slate-500"> /mo</span>
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                          Coverage Term
+                        </span>
+                        <span className="text-xs font-bold text-slate-800">
+                          {plan.coverageDurationMonths || 3} Months
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Highlights */}
+                  <div className="space-y-2 text-xs text-slate-600">
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0 mt-0.5" />
+                      <span className="text-[11px] leading-tight">
+                        Eligibility: {plan.eligibilityCriteria}
+                      </span>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                      <span className="text-[11px] leading-tight">
+                        30-Day Waiting Period with Direct Payout
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="pt-6 mt-6 border-t border-slate-100 flex items-center gap-2">
+                  <button
+                    onClick={() => handleOpenDetails(plan)}
+                    className="flex-1 py-2.5 px-3 rounded-xl border border-slate-200 text-slate-700 font-semibold text-xs hover:bg-slate-50 transition text-center"
+                  >
+                    View Details
+                  </button>
+                  <button
+                    onClick={() => handleOpenSubscribe(plan)}
+                    className="flex-1 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white font-semibold text-xs transition shadow-sm flex items-center justify-center gap-1.5"
+                  >
+                    <span>Subscribe</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 space-y-3">
+          <Layers className="w-10 h-10 text-slate-300 mx-auto" />
+          <h3 className="text-base font-bold text-slate-900">No Active Policies Found</h3>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            The administrator has not activated any insurance policies yet. Please check back shortly.
+          </p>
+        </div>
+      )}
+
+      {/* PLAN DETAILS MODAL */}
+      {isDetailModalOpen && selectedPlan && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+                  <ShieldCheck className="w-5 h-5" />
+                </span>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">{selectedPlan.name}</h2>
+                  <p className="text-[10px] text-slate-400 font-mono">Policy ID: #{selectedPlan.id}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsDetailModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <p className="text-slate-600 leading-relaxed text-[11px] bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+                {selectedPlan.description}
+              </p>
+
+              <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase font-bold block">
+                    Monthly Premium
+                  </span>
+                  <span className="font-extrabold text-slate-900 text-sm">
+                    {formatCurrency(selectedPlan.monthlyPremium)}/mo
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase font-bold block">
+                    Monthly Benefit
+                  </span>
+                  <span className="font-extrabold text-emerald-600 text-sm">
+                    {formatCurrency(selectedPlan.monthlyIncomeBenefit)}/mo
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase font-bold block">
+                    Duration
+                  </span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedPlan.coverageDurationMonths} Months
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase font-bold block">
+                    Total Potential Benefit
+                  </span>
+                  <span className="font-semibold text-indigo-700">
+                    {formatCurrency(
+                      Number(selectedPlan.monthlyIncomeBenefit) *
+                        (selectedPlan.coverageDurationMonths || 3)
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <span className="text-[10px] text-slate-400 uppercase font-bold block mb-1">
+                  Eligibility Criteria
+                </span>
+                <p className="text-[11px] text-slate-700 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                  {selectedPlan.eligibilityCriteria}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsDetailModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50 transition"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDetailModalOpen(false);
+                  handleOpenSubscribe(selectedPlan);
+                }}
+                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/30 transition flex items-center gap-1.5"
+              >
+                <span>Subscribe to Policy</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUBSCRIBE MODAL */}
+      {isSubscribeModalOpen && selectedPlan && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+                  <HeartHandshake className="w-5 h-5" />
+                </span>
+                <h2 className="text-base font-bold text-slate-900">
+                  Subscribe to {selectedPlan.name}
+                </h2>
+              </div>
+              <button
+                onClick={() => setIsSubscribeModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {subscribeError && (
+              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2.5">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{subscribeError}</span>
+              </div>
+            )}
+
+            <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-950 space-y-1">
+              <div className="flex justify-between font-bold">
+                <span>Monthly Premium:</span>
+                <span>{formatCurrency(selectedPlan.monthlyPremium)}/mo</span>
+              </div>
+              <div className="flex justify-between text-indigo-800">
+                <span>Income Benefit:</span>
+                <span>{formatCurrency(selectedPlan.monthlyIncomeBenefit)}/mo</span>
+              </div>
+              <div className="flex justify-between text-indigo-800">
+                <span>Duration:</span>
+                <span>{selectedPlan.coverageDurationMonths} Months</span>
+              </div>
+            </div>
+
+            <form onSubmit={handleSubscribeSubmit} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Designated Nominee Full Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={nomineeData.nomineeName}
+                  onChange={(e) => setNomineeData({ ...nomineeData, nomineeName: e.target.value })}
+                  placeholder="e.g., Pooja Sharma"
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Nominee Relationship
+                </label>
+                <select
+                  value={nomineeData.nomineeRelationship}
+                  onChange={(e) =>
+                    setNomineeData({ ...nomineeData, nomineeRelationship: e.target.value })
+                  }
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white"
+                >
+                  <option value="Spouse">Spouse</option>
+                  <option value="Parent">Parent</option>
+                  <option value="Sibling">Sibling</option>
+                  <option value="Child">Child</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 leading-relaxed">
+                By clicking "Confirm Subscription", you authorize enrollment in this income protection policy. Payouts begin after involuntary job loss verification.
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsSubscribeModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubscribing}
+                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/30 transition disabled:opacity-70"
+                >
+                  {isSubscribing ? 'Processing Subscription...' : 'Confirm Subscription'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default UserBrowsePoliciesPage;

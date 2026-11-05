@@ -3,43 +3,158 @@ import { MOCK_PLANS, MOCK_POLICIES } from '../data/mockData';
 import { calculateEstimatedPremium } from '../utils/formatters';
 
 export const policyApi = {
-  /**
-   * Get all available insurance plans
-   */
-  getAvailablePlans: async () => {
-    try {
-      const response = await axiosClient.get('/api/v1/policies/plans');
-      return { data: response.data, isMock: false };
-    } catch {
-      // Backend policy service endpoint is pending, returning isolated mock data
-      return { data: MOCK_PLANS, isMock: true };
-    }
-  },
+  // ==========================================
+  // USER / PUBLIC POLICY ENDPOINTS
+  // ==========================================
 
   /**
-   * Get active policies for current user
+   * Get all active insurance policies available for subscription (User endpoint)
+   * GET /api/v1/policies
    */
-  getUserPolicies: async (userId) => {
+  getActivePolicies: async () => {
     try {
-      const response = await axiosClient.get(`/api/v1/policies/user/${userId}`);
-      return { data: response.data, isMock: false };
-    } catch {
-      return { data: MOCK_POLICIES, isMock: true };
+      const response = await axiosClient.get('/api/v1/policies');
+      const payload = response.data?.data || response.data;
+      return { data: Array.isArray(payload) ? payload : [], isMock: false };
+    } catch (err) {
+      console.warn('getActivePolicies fallback to mock plans:', err.message);
+      return { data: MOCK_PLANS, isMock: true, error: err.message };
     }
   },
 
   /**
    * Get policy details by ID
+   * GET /api/v1/policies/{id}
    */
   getPolicyById: async (id) => {
     try {
       const response = await axiosClient.get(`/api/v1/policies/${id}`);
-      return { data: response.data, isMock: false };
-    } catch {
-      const found = MOCK_POLICIES.find((p) => p.id === id) || MOCK_POLICIES[0];
-      return { data: found, isMock: true };
+      const payload = response.data?.data || response.data;
+      return { data: payload, isMock: false };
+    } catch (err) {
+      console.warn('getPolicyById fallback:', err.message);
+      const found = MOCK_POLICIES.find((p) => p.id === id || p.id === Number(id)) || MOCK_POLICIES[0];
+      return { data: found, isMock: true, error: err.message };
     }
   },
+
+  /**
+   * Subscribe authenticated user to an active insurance policy
+   * POST /api/v1/user-policies/subscribe/{policyId}
+   */
+  subscribeToPolicy: async (policyId, nomineeData = {}) => {
+    const payload = {
+      nomineeName: nomineeData.nomineeName || null,
+      nomineeRelationship: nomineeData.nomineeRelationship || null,
+    };
+    const response = await axiosClient.post(`/api/v1/user-policies/subscribe/${policyId}`, payload);
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Get all policies subscribed to by the logged-in user
+   * GET /api/v1/user-policies/my-policies
+   */
+  getMySubscriptions: async () => {
+    try {
+      const response = await axiosClient.get('/api/v1/user-policies/my-policies');
+      const payload = response.data?.data || response.data;
+      return { data: Array.isArray(payload) ? payload : [], isMock: false };
+    } catch (err) {
+      console.warn('getMySubscriptions fallback to mock policies:', err.message);
+      return { data: MOCK_POLICIES, isMock: true, error: err.message };
+    }
+  },
+
+  /**
+   * Cancel an active user subscription
+   * PATCH /api/v1/user-policies/{id}/cancel
+   */
+  cancelSubscription: async (subscriptionId) => {
+    const response = await axiosClient.patch(`/api/v1/user-policies/${subscriptionId}/cancel`);
+    return response.data?.data || response.data;
+  },
+
+  // ==========================================
+  // ADMIN POLICY MANAGEMENT ENDPOINTS
+  // ==========================================
+
+  /**
+   * Retrieve all policies across all statuses (Admin-only)
+   * GET /api/v1/admin/policies
+   */
+  getAllPoliciesAdmin: async () => {
+    const response = await axiosClient.get('/api/v1/admin/policies');
+    const payload = response.data?.data || response.data;
+    return Array.isArray(payload) ? payload : [];
+  },
+
+  /**
+   * Create a new insurance policy (Admin-only)
+   * POST /api/v1/admin/policies
+   * @param {Object} policyData - { name, description, monthlyPremium, monthlyIncomeBenefit, coverageDurationMonths, eligibilityCriteria, policyStatus }
+   */
+  createPolicyAdmin: async (policyData) => {
+    const response = await axiosClient.post('/api/v1/admin/policies', {
+      name: policyData.name,
+      description: policyData.description,
+      monthlyPremium: Number(policyData.monthlyPremium),
+      monthlyIncomeBenefit: Number(policyData.monthlyIncomeBenefit),
+      coverageDurationMonths: Number(policyData.coverageDurationMonths),
+      eligibilityCriteria: policyData.eligibilityCriteria,
+      policyStatus: policyData.policyStatus || 'ACTIVE',
+    });
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Update an existing insurance policy (Admin-only)
+   * PUT /api/v1/admin/policies/{id}
+   */
+  updatePolicyAdmin: async (id, policyData) => {
+    const response = await axiosClient.put(`/api/v1/admin/policies/${id}`, {
+      name: policyData.name,
+      description: policyData.description,
+      monthlyPremium: Number(policyData.monthlyPremium),
+      monthlyIncomeBenefit: Number(policyData.monthlyIncomeBenefit),
+      coverageDurationMonths: Number(policyData.coverageDurationMonths),
+      eligibilityCriteria: policyData.eligibilityCriteria,
+      policyStatus: policyData.policyStatus,
+    });
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Activate an insurance policy (Admin-only)
+   * PATCH /api/v1/admin/policies/{id}/activate
+   */
+  activatePolicyAdmin: async (id) => {
+    const response = await axiosClient.patch(`/api/v1/admin/policies/${id}/activate`);
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Deactivate an insurance policy (Admin-only)
+   * PATCH /api/v1/admin/policies/{id}/deactivate
+   */
+  deactivatePolicyAdmin: async (id) => {
+    const response = await axiosClient.patch(`/api/v1/admin/policies/${id}/deactivate`);
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Retrieve all platform user subscriptions (Admin-only)
+   * GET /api/v1/user-policies/admin/all
+   */
+  getAllSubscriptionsAdmin: async () => {
+    const response = await axiosClient.get('/api/v1/user-policies/admin/all');
+    const payload = response.data?.data || response.data;
+    return Array.isArray(payload) ? payload : [];
+  },
+
+  // ==========================================
+  // PREMIUM ESTIMATION / UTILITY
+  // ==========================================
 
   /**
    * Calculate premium estimate using formula or backend calculator
@@ -56,34 +171,6 @@ export const policyApi = {
     } catch {
       const calculated = calculateEstimatedPremium(monthlySalary, riskCategory, coverageMonths, replacementRatio);
       return { data: calculated, isMock: true };
-    }
-  },
-
-  /**
-   * Enroll / subscribe to a plan (simulation)
-   */
-  enrollPolicy: async (policyData) => {
-    try {
-      const response = await axiosClient.post('/api/v1/policies/enroll', policyData);
-      return { data: response.data, isMock: false };
-    } catch {
-      const newPolicy = {
-        id: `POL-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-        planId: policyData.planId || 'plan-plus',
-        planName: policyData.planName || 'Plus Professional Guard',
-        status: 'Active',
-        monthlyPremium: policyData.monthlyPremium || 699,
-        monthlyBenefit: policyData.monthlyBenefit || 50000,
-        durationMonths: policyData.durationMonths || 3,
-        totalCoverage: (policyData.monthlyBenefit || 50000) * (policyData.durationMonths || 3),
-        startDate: new Date().toISOString().split('T')[0],
-        renewalDate: new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().split('T')[0],
-        nextBillingDate: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
-        waitingPeriodEnd: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
-        nominee: policyData.nominee || { name: 'Demo Nominee', relation: 'Family', phone: '9876543210' },
-        coveredEvent: 'Involuntary Job Loss / Corporate Restructuring',
-      };
-      return { data: newPolicy, isMock: true };
     }
   },
 };

@@ -6,7 +6,7 @@ import { getStoredApiBaseUrl, setStoredApiBaseUrl } from '../api/axiosClient';
 const AuthContext = createContext(null);
 
 const DEMO_ADMIN_USER = {
-  id: 1,
+  id: 27,
   username: 'admin',
   email: 'admin@incomeprotection.com',
   firstName: 'System',
@@ -70,6 +70,16 @@ export const AuthProvider = ({ children }) => {
     setApiTargetState(url);
   };
 
+  // Helper to determine dashboard redirect path based on user roles
+  // Prioritizes ROLE_ADMIN if user possesses both ROLE_USER and ROLE_ADMIN
+  const getRedirectPathForRoles = (roles = []) => {
+    const roleList = Array.isArray(roles) ? roles : Array.from(roles || []);
+    if (roleList.includes('ROLE_ADMIN')) {
+      return '/admin/dashboard';
+    }
+    return '/user/dashboard';
+  };
+
   // Initialize auth state on mount
   useEffect(() => {
     const initAuth = async () => {
@@ -90,20 +100,32 @@ export const AuthProvider = ({ children }) => {
       }
 
       try {
-        // Attempt to validate backend token
+        // Attempt to validate backend token via GET /api/v1/auth/me
         const response = await authApi.getCurrentUser();
-        if (response?.data) {
-          setUser(response.data);
+        const userData = response?.data || response;
+        if (userData && (userData.username || userData.userId || userData.id)) {
+          const formattedUser = {
+            id: userData.id || userData.userId,
+            username: userData.username,
+            email: userData.email,
+            roles: userData.roles || ['ROLE_USER'],
+            firstName: userData.firstName || userData.username,
+            lastName: userData.lastName || '',
+            phoneNumber: userData.phoneNumber || '',
+          };
+          setUser(formattedUser);
+          localStorage.setItem('userData', JSON.stringify(formattedUser));
         } else {
-          setUser({ username: localStorage.getItem('username') || 'Member' });
+          const storedUserData = localStorage.getItem('userData');
+          if (storedUserData) {
+            setUser(JSON.parse(storedUserData));
+          }
         }
       } catch (err) {
         console.warn('Backend token verification error:', err.message);
-        // If token failed, check if stored user exists
         const storedUserData = localStorage.getItem('userData');
         if (storedUserData) {
           setUser(JSON.parse(storedUserData));
-          setIsDemoUser(true);
         } else {
           localStorage.removeItem('token');
           setToken(null);
@@ -119,10 +141,9 @@ export const AuthProvider = ({ children }) => {
 
   /**
    * Smart login:
-   * 1. Tries backend API (Gateway 8080 or direct Auth 8081).
-   * 2. If backend succeeds, stores real JWT and user.
-   * 3. If backend is offline or fails with connection error:
-   *    Checks local registered demo database and pre-seeded demo accounts.
+   * 1. Calls backend /api/v1/auth/login.
+   * 2. Inspects roles (ROLE_ADMIN takes precedence over ROLE_USER).
+   * 3. Fallback to offline store if backend is unreachable.
    */
   const login = async (usernameOrEmail, password) => {
     setAuthError(null);
@@ -130,19 +151,26 @@ export const AuthProvider = ({ children }) => {
     // 1. Try real backend
     try {
       const res = await authApi.login({ usernameOrEmail, password });
+      // Backend returns ApiResponse: { success: true, message: "...", data: { accessToken, tokenType, userId, username, email, roles } }
       const authData = res.data || res;
       const accessToken = authData.accessToken || authData.token;
 
       if (accessToken) {
+        const roles = Array.isArray(authData.roles)
+          ? authData.roles
+          : Array.from(authData.roles || ['ROLE_USER']);
+
+        const redirectPath = getRedirectPathForRoles(roles);
+
         localStorage.setItem('token', accessToken);
         localStorage.setItem('isDemoUser', 'false');
         localStorage.setItem('username', authData.username || usernameOrEmail);
 
         const userInfo = {
-          id: authData.userId || 101,
+          id: authData.userId || 27,
           username: authData.username || usernameOrEmail,
           email: authData.email || '',
-          roles: authData.roles || ['ROLE_USER'],
+          roles: roles,
           firstName: authData.firstName || authData.username || usernameOrEmail,
           lastName: authData.lastName || '',
         };
@@ -151,7 +179,15 @@ export const AuthProvider = ({ children }) => {
         setToken(accessToken);
         setUser(userInfo);
         setIsDemoUser(false);
-        return { success: true, isDemo: false, data: authData };
+
+        return {
+          success: true,
+          isDemo: false,
+          data: authData,
+          user: userInfo,
+          redirectPath: redirectPath,
+          message: res.message || 'Authentication successful.',
+        };
       }
     } catch (err) {
       const isConnectionRefused =
@@ -160,10 +196,9 @@ export const AuthProvider = ({ children }) => {
         err.message?.includes('ERR_CONNECTION_REFUSED') ||
         !err.response;
 
-      // If backend returned actual 401 Unauthorized with message:
       const backendMessage = err.response?.data?.message || err.message;
 
-      // 2. Fallback to Local Demo Store check
+      // 2. Fallback to Local Demo Store check if offline
       const localUsers = getLocalUsers();
       const matchedLocal = localUsers.find(
         (u) =>
@@ -173,6 +208,7 @@ export const AuthProvider = ({ children }) => {
 
       if (matchedLocal) {
         const demoToken = 'DEMO_JWT_' + Date.now();
+        const redirectPath = getRedirectPathForRoles(matchedLocal.roles);
         localStorage.setItem('token', demoToken);
         localStorage.setItem('isDemoUser', 'true');
         localStorage.setItem('userData', JSON.stringify(matchedLocal));
@@ -182,6 +218,8 @@ export const AuthProvider = ({ children }) => {
         return {
           success: true,
           isDemo: true,
+          user: matchedLocal,
+          redirectPath: redirectPath,
           message: 'Signed in via Offline Demo Account (Backend was unreachable).',
         };
       }
@@ -198,6 +236,8 @@ export const AuthProvider = ({ children }) => {
         return {
           success: true,
           isDemo: true,
+          user: DEMO_ADMIN_USER,
+          redirectPath: '/admin/dashboard',
           message: 'Signed in as Administrator (Offline Demo Mode).',
         };
       }
@@ -214,12 +254,14 @@ export const AuthProvider = ({ children }) => {
         return {
           success: true,
           isDemo: true,
+          user: MOCK_USER,
+          redirectPath: '/user/dashboard',
           message: 'Signed in as Demo Salaried Member (Nisha Mishra).',
         };
       }
 
       const displayError = isConnectionRefused
-        ? 'Could not connect to backend API (Port 8080/8081). You can click "One-Click Demo Login" below to explore offline.'
+        ? 'Could not connect to backend API (Port 8080/8081). Please ensure microservices are running.'
         : backendMessage || 'Authentication failed. Please verify credentials.';
 
       setAuthError(displayError);
@@ -230,16 +272,21 @@ export const AuthProvider = ({ children }) => {
   /**
    * Smart registration:
    * 1. Attempts backend register API.
-   * 2. If backend fails or is offline, registers in local demo storage so the user can test immediately!
+   * 2. If backend succeeds, logs user in and redirects to user dashboard.
    */
   const register = async (formData) => {
     setAuthError(null);
 
-    // 1. Try real backend
     try {
       const res = await authApi.register(formData);
       const authData = res.data || res;
       const accessToken = authData.accessToken || authData.token;
+
+      const roles = Array.isArray(authData.roles)
+        ? authData.roles
+        : ['ROLE_USER'];
+
+      const redirectPath = getRedirectPathForRoles(roles);
 
       const userInfo = {
         id: authData.userId || Date.now(),
@@ -248,10 +295,9 @@ export const AuthProvider = ({ children }) => {
         firstName: formData.firstName,
         lastName: formData.lastName,
         phoneNumber: formData.phoneNumber,
-        roles: authData.roles || ['ROLE_USER'],
+        roles: roles,
       };
 
-      // Also save locally as a backup
       saveLocalUser({ ...userInfo, password: formData.password });
 
       if (accessToken) {
@@ -266,6 +312,8 @@ export const AuthProvider = ({ children }) => {
       return {
         success: true,
         isDemo: false,
+        user: userInfo,
+        redirectPath: redirectPath,
         message: res.message || 'User registered successfully in backend!',
       };
     } catch (err) {
@@ -275,7 +323,6 @@ export const AuthProvider = ({ children }) => {
         err.message?.includes('ERR_CONNECTION_REFUSED') ||
         !err.response;
 
-      // If backend is offline or failed, allow offline registration fallback!
       if (isConnectionRefused) {
         const localUser = {
           id: Math.floor(1000 + Math.random() * 9000),
@@ -318,6 +365,8 @@ export const AuthProvider = ({ children }) => {
         return {
           success: true,
           isDemo: true,
+          user: localUser,
+          redirectPath: '/user/dashboard',
           message: 'Registered successfully in Offline Demo Mode (Backend service is offline).',
         };
       }
@@ -335,6 +384,7 @@ export const AuthProvider = ({ children }) => {
   const demoLogin = (role = 'member') => {
     const selectedUser = role === 'admin' ? DEMO_ADMIN_USER : MOCK_USER;
     const demoToken = 'DEMO_JWT_' + role.toUpperCase() + '_' + Date.now();
+    const redirectPath = role === 'admin' ? '/admin/dashboard' : '/user/dashboard';
 
     localStorage.setItem('token', demoToken);
     localStorage.setItem('isDemoUser', 'true');
@@ -343,7 +393,7 @@ export const AuthProvider = ({ children }) => {
     setUser(selectedUser);
     setIsDemoUser(true);
     setAuthError(null);
-    return { success: true, user: selectedUser };
+    return { success: true, user: selectedUser, redirectPath };
   };
 
   const logout = () => {
@@ -365,12 +415,19 @@ export const AuthProvider = ({ children }) => {
     });
   };
 
+  const userRoles = user?.roles || [];
+  const isAdmin = Array.isArray(userRoles) && userRoles.includes('ROLE_ADMIN');
+  const isUser = Array.isArray(userRoles) && userRoles.includes('ROLE_USER');
+
   return (
     <AuthContext.Provider
       value={{
         user,
         token,
         isAuthenticated: !!token,
+        isAdmin,
+        isUser,
+        roles: userRoles,
         isDemoUser,
         loading,
         authError,
@@ -381,6 +438,7 @@ export const AuthProvider = ({ children }) => {
         demoLogin,
         logout,
         updateUserProfile,
+        getRedirectPathForRoles,
       }}
     >
       {children}
