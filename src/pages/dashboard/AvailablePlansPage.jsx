@@ -116,7 +116,7 @@ export const AvailablePlansPage = () => {
               </div>
 
               <div className="mt-5 space-y-2 text-xs text-slate-700">
-                {plan.features.map((f, i) => (
+                {(plan.features || []).map((f, i) => (
                   <div key={i} className="flex items-start gap-2">
                     <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                     <span>{f}</span>

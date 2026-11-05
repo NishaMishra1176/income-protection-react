@@ -144,7 +144,15 @@ export const UserBrowsePoliciesPage = () => {
           <LoadingSpinner label="Fetching available insurance plans from microservice..." />
         </div>
       ) : plans.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div
+          className={`grid grid-cols-1 ${
+            plans.length === 4
+              ? 'sm:grid-cols-2 lg:grid-cols-4'
+              : plans.length === 2
+              ? 'sm:grid-cols-2'
+              : 'md:grid-cols-2 lg:grid-cols-3'
+          } gap-6`}
+        >
           {plans.map((plan, index) => {
             const isFeatured = index === 1; // Highlight the 2nd plan
 

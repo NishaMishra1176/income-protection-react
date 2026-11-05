@@ -2,24 +2,127 @@ import axiosClient from './axiosClient';
 import { MOCK_PLANS, MOCK_POLICIES } from '../data/mockData';
 import { calculateEstimatedPremium } from '../utils/formatters';
 
+/**
+ * Normalizes backend PolicyResponse / raw policy records into UI-ready models.
+ * Guarantees cross-compatibility with both backend field names and UI props.
+ */
+export const normalizePolicy = (p, index = 0) => {
+  if (!p) return null;
+
+  const id = p.id;
+  const name = p.name || `Insurance Protection Tier ${id || index + 1}`;
+  const description =
+    p.description ||
+    'Comprehensive monthly income replacement protection against involuntary layoff or restructuring.';
+  const monthlyPremium = Number(p.monthlyPremium) || 299;
+  const monthlyBenefit =
+    Number(p.monthlyIncomeBenefit || p.maxMonthlyBenefit || p.monthlyBenefit) || 15000;
+  const durationMonths =
+    Number(p.coverageDurationMonths || p.durationMonths) || 3;
+  const totalBenefit =
+    Number(p.maxTotalBenefit || p.totalBenefit) || monthlyBenefit * durationMonths;
+  const eligibility =
+    p.eligibilityCriteria || 'Age 18-60, verified income & employment continuity.';
+  const policyStatus = p.policyStatus || 'ACTIVE';
+
+  const defaultBadges = ['Gig Economy', 'Most Popular', 'Micro-Cover', 'Corporate Shield', 'Essential'];
+  const badgeColors = ['emerald', 'indigo', 'amber', 'purple', 'blue'];
+
+  const badge = p.badge || defaultBadges[index % defaultBadges.length];
+  const badgeColor = p.badgeColor || badgeColors[index % badgeColors.length];
+  const recommended =
+    p.recommended !== undefined
+      ? Boolean(p.recommended)
+      : index === 1 ||
+        name.toLowerCase().includes('family') ||
+        name.toLowerCase().includes('popular');
+
+  const features =
+    Array.isArray(p.features) && p.features.length > 0
+      ? p.features
+      : [
+          `₹${monthlyBenefit.toLocaleString('en-IN')}/mo payout for up to ${durationMonths} months`,
+          `Total protection value of ₹${totalBenefit.toLocaleString('en-IN')}`,
+          `Eligibility: ${eligibility}`,
+          'Covers corporate downsizing, restructuring & involuntary job loss',
+          '30-Day waiting period with automated digital claims review',
+        ];
+
+  return {
+    ...p,
+    id,
+    name,
+    description,
+    monthlyPremium,
+    monthlyIncomeBenefit: monthlyBenefit,
+    maxMonthlyBenefit: monthlyBenefit,
+    coverageDurationMonths: durationMonths,
+    durationMonths,
+    maxTotalBenefit: totalBenefit,
+    totalBenefit,
+    eligibilityCriteria: eligibility,
+    policyStatus,
+    badge,
+    badgeColor,
+    recommended,
+    waitingPeriod: p.waitingPeriod || '30 Days',
+    coverageRatio:
+      p.coverageRatio ||
+      `${Math.min(75, Math.max(50, Math.round((monthlyBenefit / 45000) * 100)))}% of salary`,
+    features,
+  };
+};
+
 export const policyApi = {
   // ==========================================
   // USER / PUBLIC POLICY ENDPOINTS
   // ==========================================
 
   /**
-   * Get all active insurance policies available for subscription (User endpoint)
+   * Get all active insurance policies available for subscription (Dynamic User endpoint)
    * GET /api/v1/policies
    */
   getActivePolicies: async () => {
     try {
       const response = await axiosClient.get('/api/v1/policies');
       const payload = response.data?.data || response.data;
-      return { data: Array.isArray(payload) ? payload : [], isMock: false };
+      if (Array.isArray(payload) && payload.length > 0) {
+        const normalized = payload.map((p, idx) => normalizePolicy(p, idx));
+        try {
+          localStorage.setItem('coverly_dynamic_policies', JSON.stringify(normalized));
+        } catch (e) {
+          console.warn('LocalStorage save error:', e);
+        }
+        return { data: normalized, isMock: false };
+      }
     } catch (err) {
-      console.warn('getActivePolicies fallback to mock plans:', err.message);
-      return { data: MOCK_PLANS, isMock: true, error: err.message };
+      console.warn('getActivePolicies live fetch notice (trying cache):', err.message);
     }
+
+    // Try reading cached dynamic policies from localStorage
+    try {
+      const cached = localStorage.getItem('coverly_dynamic_policies');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const normalizedCached = parsed.map((p, idx) => normalizePolicy(p, idx));
+          return { data: normalizedCached, isMock: false };
+        }
+      }
+    } catch (e) {
+      console.warn('Cache read error:', e);
+    }
+
+    // Fallback to pre-seeded backend-mirrored policies
+    const fallback = MOCK_PLANS.map((p, idx) => normalizePolicy(p, idx));
+    return { data: fallback, isMock: true };
+  },
+
+  /**
+   * Legacy alias for retrieving available plans
+   */
+  getAvailablePlans: async () => {
+    return policyApi.getActivePolicies();
   },
 
   /**
@@ -30,11 +133,14 @@ export const policyApi = {
     try {
       const response = await axiosClient.get(`/api/v1/policies/${id}`);
       const payload = response.data?.data || response.data;
-      return { data: payload, isMock: false };
+      return { data: normalizePolicy(payload), isMock: false };
     } catch (err) {
       console.warn('getPolicyById fallback:', err.message);
-      const found = MOCK_POLICIES.find((p) => p.id === id || p.id === Number(id)) || MOCK_POLICIES[0];
-      return { data: found, isMock: true, error: err.message };
+      const found =
+        MOCK_PLANS.find((p) => p.id === id || p.id === Number(id)) ||
+        MOCK_POLICIES.find((p) => p.id === id || p.id === Number(id)) ||
+        MOCK_PLANS[0];
+      return { data: normalizePolicy(found), isMock: true, error: err.message };
     }
   },
 
@@ -49,6 +155,16 @@ export const policyApi = {
     };
     const response = await axiosClient.post(`/api/v1/user-policies/subscribe/${policyId}`, payload);
     return response.data?.data || response.data;
+  },
+
+  /**
+   * Alias for enrollment
+   */
+  enrollPolicy: async ({ planId, nominee }) => {
+    return policyApi.subscribeToPolicy(planId, {
+      nomineeName: nominee?.name,
+      nomineeRelationship: nominee?.relation,
+    });
   },
 
   /**
@@ -86,7 +202,18 @@ export const policyApi = {
   getAllPoliciesAdmin: async () => {
     const response = await axiosClient.get('/api/v1/admin/policies');
     const payload = response.data?.data || response.data;
-    return Array.isArray(payload) ? payload : [];
+    const list = Array.isArray(payload) ? payload : [];
+    const normalized = list.map((p, idx) => normalizePolicy(p, idx));
+
+    // Keep active policies synced in localStorage cache
+    const activeOnes = normalized.filter((p) => p.policyStatus === 'ACTIVE');
+    if (activeOnes.length > 0) {
+      try {
+        localStorage.setItem('coverly_dynamic_policies', JSON.stringify(activeOnes));
+      } catch (e) {}
+    }
+
+    return normalized;
   },
 
   /**
@@ -104,7 +231,12 @@ export const policyApi = {
       eligibilityCriteria: policyData.eligibilityCriteria,
       policyStatus: policyData.policyStatus || 'ACTIVE',
     });
-    return response.data?.data || response.data;
+    const result = response.data?.data || response.data;
+    // Silently refresh admin cache
+    try {
+      policyApi.getAllPoliciesAdmin().catch(() => {});
+    } catch (e) {}
+    return result;
   },
 
   /**
@@ -121,7 +253,11 @@ export const policyApi = {
       eligibilityCriteria: policyData.eligibilityCriteria,
       policyStatus: policyData.policyStatus,
     });
-    return response.data?.data || response.data;
+    const result = response.data?.data || response.data;
+    try {
+      policyApi.getAllPoliciesAdmin().catch(() => {});
+    } catch (e) {}
+    return result;
   },
 
   /**
@@ -130,6 +266,9 @@ export const policyApi = {
    */
   activatePolicyAdmin: async (id) => {
     const response = await axiosClient.patch(`/api/v1/admin/policies/${id}/activate`);
+    try {
+      policyApi.getAllPoliciesAdmin().catch(() => {});
+    } catch (e) {}
     return response.data?.data || response.data;
   },
 
@@ -139,6 +278,9 @@ export const policyApi = {
    */
   deactivatePolicyAdmin: async (id) => {
     const response = await axiosClient.patch(`/api/v1/admin/policies/${id}/deactivate`);
+    try {
+      policyApi.getAllPoliciesAdmin().catch(() => {});
+    } catch (e) {}
     return response.data?.data || response.data;
   },
 
@@ -169,7 +311,12 @@ export const policyApi = {
       });
       return { data: response.data, isMock: false };
     } catch {
-      const calculated = calculateEstimatedPremium(monthlySalary, riskCategory, coverageMonths, replacementRatio);
+      const calculated = calculateEstimatedPremium(
+        monthlySalary,
+        riskCategory,
+        coverageMonths,
+        replacementRatio
+      );
       return { data: calculated, isMock: true };
     }
   },

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CreditCard, Download, ShieldCheck, CheckCircle2, BookOpen, AlertCircle, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
 import billingApi from '../../api/billingApi';
+import paymentApi from '../../api/paymentApi';
 import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { useNotification } from '../../context/NotificationContext';
@@ -20,7 +21,34 @@ export const PaymentHistoryPage = () => {
         billingApi.getPayments(),
         billingApi.getLedgerEntries(),
       ]);
-      setPayments(pmtRes.data || []);
+
+      let basePayments = pmtRes.data || [];
+
+      // Also retrieve live payments from MySQL payment_db via Payment Service (:8085)
+      try {
+        const liveRes = await paymentApi.getUserPayments(1);
+        if (liveRes?.data && Array.isArray(liveRes.data) && liveRes.data.length > 0) {
+          const formattedLive = liveRes.data.map((p) => ({
+            id: `TXN-RZP-${p.id}`,
+            invoiceNumber: p.receipt || `INV-RZP-${p.id}`,
+            policyId: `POL-${p.policyId}`,
+            planName: `Policy #${p.policyId} (Razorpay Verified)`,
+            amount: p.amount,
+            date: p.transactionDate ? p.transactionDate.split('T')[0] : p.createdAt?.split('T')[0],
+            method: `Razorpay (${p.paymentMethod || 'UPI'})`,
+            status: p.paymentStatus === 'SUCCESS' ? 'Paid' : p.paymentStatus,
+            razorpayPaymentId: p.razorpayPaymentId,
+            razorpayOrderId: p.razorpayOrderId,
+            receiptUrl: '#',
+          }));
+          // Prepend live transactions from payment_db
+          basePayments = [...formattedLive, ...basePayments];
+        }
+      } catch (err) {
+        console.warn('Notice from Payment Service (:8085):', err);
+      }
+
+      setPayments(basePayments);
       setLedgerEntries(ledgerRes.data || []);
       setLoading(false);
     };

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShieldCheck,
@@ -13,11 +13,34 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { formatINR } from '../../utils/formatters';
-import { MOCK_PLANS } from '../../data/mockData';
+import policyApi from '../../api/policyApi';
 import { useAuth } from '../../context/AuthContext';
 
 export const LandingPage = () => {
-  const { demoLogin } = useAuth();
+  const { demoLogin, user } = useAuth();
+  const [plans, setPlans] = useState([]);
+  const [loadingPlans, setLoadingPlans] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchDynamicPlans = async () => {
+      setLoadingPlans(true);
+      try {
+        const res = await policyApi.getActivePolicies();
+        if (isMounted) {
+          setPlans(res.data || []);
+        }
+      } catch (err) {
+        console.warn('Could not load dynamic landing plans', err);
+      } finally {
+        if (isMounted) setLoadingPlans(false);
+      }
+    };
+    fetchDynamicPlans();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <div className="space-y-16 sm:space-y-24 py-8 sm:py-12">
@@ -228,64 +251,109 @@ export const LandingPage = () => {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {MOCK_PLANS.map((plan) => (
-            <div
-              key={plan.id}
-              className={`rounded-2xl p-6 bg-white border transition-all ${
-                plan.recommended
-                  ? 'border-indigo-600 ring-2 ring-indigo-600/20 shadow-md relative'
-                  : 'border-slate-200/90 shadow-xs hover:border-slate-300'
-              }`}
-            >
-              {plan.recommended && (
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-indigo-600 text-white text-[10px] font-bold py-1 px-3 rounded-full uppercase tracking-wider">
-                  Recommended
-                </span>
-              )}
-
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{plan.badge}</span>
-                <span className="text-xs text-slate-500">Wait: {plan.waitingPeriod}</span>
+        {/* Dynamic Plan Grid */}
+        {loadingPlans ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="rounded-2xl p-6 bg-white border border-slate-200 animate-pulse space-y-4"
+              >
+                <div className="h-4 bg-slate-200 rounded w-1/3" />
+                <div className="h-6 bg-slate-200 rounded w-3/4" />
+                <div className="h-10 bg-slate-100 rounded" />
+                <div className="h-16 bg-slate-100 rounded" />
+                <div className="h-8 bg-slate-200 rounded" />
               </div>
+            ))}
+          </div>
+        ) : (
+          <div
+            className={`grid grid-cols-1 ${
+              plans.length === 4
+                ? 'sm:grid-cols-2 lg:grid-cols-4'
+                : plans.length === 2
+                ? 'sm:grid-cols-2'
+                : 'sm:grid-cols-2 lg:grid-cols-3'
+            } gap-6`}
+          >
+            {plans.map((plan) => {
+              const targetLink = user?.roles?.includes('ROLE_ADMIN')
+                ? '/admin/policies'
+                : user
+                ? '/user/plans'
+                : '/register';
 
-              <h3 className="text-lg font-bold text-slate-900 mt-2">{plan.name}</h3>
-              <p className="text-xs text-slate-500 mt-1">{plan.description}</p>
-
-              <div className="mt-4 pt-4 border-t border-slate-100">
-                <div className="flex items-baseline gap-1">
-                  <span className="text-3xl font-extrabold text-slate-900">{formatINR(plan.monthlyPremium)}</span>
-                  <span className="text-xs text-slate-500">/ month</span>
-                </div>
-                <p className="text-xs text-indigo-600 font-semibold mt-1">
-                  Payout: {formatINR(plan.maxMonthlyBenefit)}/mo for {plan.durationMonths} months
-                </p>
-              </div>
-
-              <ul className="mt-5 space-y-2 text-xs text-slate-600">
-                {plan.features.slice(0, 4).map((f, i) => (
-                  <li key={i} className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>{f}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="mt-6 pt-4 border-t border-slate-100">
-                <Link
-                  to="/register"
-                  className={`w-full flex items-center justify-center py-2.5 rounded-xl text-xs font-semibold transition ${
+              return (
+                <div
+                  key={plan.id}
+                  className={`rounded-2xl p-6 bg-white border flex flex-col justify-between transition-all relative overflow-hidden ${
                     plan.recommended
-                      ? 'bg-slate-900 hover:bg-slate-800 text-white shadow-xs'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-800'
+                      ? 'border-indigo-600 ring-2 ring-indigo-600/20 shadow-lg'
+                      : 'border-slate-200/90 shadow-xs hover:border-slate-300'
                   }`}
                 >
-                  Choose {plan.name.split(' ')[0]}
-                </Link>
-              </div>
-            </div>
-          ))}
-        </div>
+                  {plan.recommended && (
+                    <span className="absolute top-0 right-0 bg-indigo-600 text-white text-[10px] font-extrabold px-3 py-1 rounded-bl-xl uppercase tracking-wider">
+                      Recommended
+                    </span>
+                  )}
+
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
+                        {plan.badge || `Policy #${plan.id}`}
+                      </span>
+                      <span className="text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full font-medium">
+                        Wait: {plan.waitingPeriod || '30 Days'}
+                      </span>
+                    </div>
+
+                    <h3 className="text-lg font-bold text-slate-900 mt-1">{plan.name}</h3>
+                    <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
+                      {plan.description}
+                    </p>
+
+                    <div className="mt-4 pt-4 border-t border-slate-100">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-3xl font-extrabold text-slate-900">
+                          {formatINR(plan.monthlyPremium)}
+                        </span>
+                        <span className="text-xs text-slate-500">/ month</span>
+                      </div>
+                      <p className="text-xs text-emerald-600 font-semibold mt-1">
+                        Payout: {formatINR(plan.monthlyIncomeBenefit || plan.maxMonthlyBenefit)}/mo for{' '}
+                        {plan.coverageDurationMonths || plan.durationMonths || 3} months
+                      </p>
+                    </div>
+
+                    <ul className="mt-5 space-y-2 text-xs text-slate-600">
+                      {(plan.features || []).slice(0, 3).map((f, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <span className="leading-tight text-[11px]">{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-slate-100">
+                    <Link
+                      to={targetLink}
+                      className={`w-full flex items-center justify-center py-2.5 rounded-xl text-xs font-semibold transition ${
+                        plan.recommended
+                          ? 'bg-slate-900 hover:bg-slate-800 text-white shadow-xs'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-800'
+                      }`}
+                    >
+                      {user ? 'Subscribe in Dashboard' : `Choose ${plan.name.split(' ')[0]}`}
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* CTA Box */}
