@@ -61,6 +61,18 @@ export const LoginPage = () => {
     }
   };
 
+  const fillCredentials = (role) => {
+    if (role === 'admin') {
+      setUsernameOrEmail('admin');
+      setPassword('admin123');
+      showToast('Admin credentials loaded: admin / admin123', 'info');
+    } else {
+      setUsernameOrEmail('aditya_user');
+      setPassword('User@123');
+      showToast('Member credentials loaded: aditya_user / User@123', 'info');
+    }
+  };
+
   const handleQuickLogin = (role = 'member') => {
     const res = demoLogin(role);
     showToast(
@@ -246,28 +258,60 @@ export const LoginPage = () => {
             </form>
           </div>
 
-          {/* Bottom Area: Discreet Guest Preview & Registration Link */}
-          <div className="pt-6 mt-6 border-t border-slate-100 space-y-4">
-            {/* Quick Profile Access (Professional Fintech Sandbox Pill) */}
-            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs">
-              <span className="text-slate-500 text-[11px] font-medium flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                <span>Instant Sandbox Access:</span>
-              </span>
-              <div className="flex items-center gap-2">
+          {/* Bottom Area: Test Credentials & Registration Link */}
+          <div className="pt-5 mt-5 border-t border-slate-100 space-y-3.5">
+            {/* Quick Fill / Test User Details */}
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 text-xs space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-600 font-bold text-[11px] flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <span>Verified Backend Accounts (Click to Fill):</span>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {/* Member Account */}
                 <button
                   type="button"
-                  onClick={() => handleQuickLogin('member')}
-                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800 font-semibold text-[11px] hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition shadow-2xs"
+                  onClick={() => fillCredentials('member')}
+                  className="p-2.5 rounded-xl bg-white border border-slate-200 text-left hover:border-indigo-400 hover:shadow-xs transition group"
                 >
-                  Member Profile
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-800 text-[11px] group-hover:text-indigo-600">
+                      Normal Member
+                    </span>
+                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      ROLE_USER
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 font-mono mt-0.5">
+                    User: <strong>aditya_user</strong>
+                  </p>
+                  <p className="text-[10px] text-slate-400 font-mono">
+                    Pass: <strong>User@123</strong>
+                  </p>
                 </button>
+
+                {/* Admin Account */}
                 <button
                   type="button"
-                  onClick={() => handleQuickLogin('admin')}
-                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-800 font-semibold text-[11px] hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition shadow-2xs"
+                  onClick={() => fillCredentials('admin')}
+                  className="p-2.5 rounded-xl bg-white border border-slate-200 text-left hover:border-indigo-400 hover:shadow-xs transition group"
                 >
-                  Admin Console
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-800 text-[11px] group-hover:text-indigo-600">
+                      Administrator
+                    </span>
+                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                      ROLE_ADMIN
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 font-mono mt-0.5">
+                    User: <strong>admin</strong>
+                  </p>
+                  <p className="text-[10px] text-slate-400 font-mono">
+                    Pass: <strong>admin123</strong>
+                  </p>
                 </button>
               </div>
             </div>

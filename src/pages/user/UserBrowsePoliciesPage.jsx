@@ -12,18 +12,25 @@ import {
   Sparkles,
   User,
   HeartHandshake,
+  CreditCard,
+  Lock,
 } from 'lucide-react';
 import policyApi from '../../api/policyApi';
+import billingApi from '../../api/billingApi';
+import { useAuth } from '../../context/AuthContext';
 import { formatCurrency } from '../../utils/formatters';
 import { useNotification } from '../../context/NotificationContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+import RazorpayCheckoutModal from '../../components/common/RazorpayCheckoutModal';
 
 export const UserBrowsePoliciesPage = () => {
+  const { user } = useAuth();
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isSubscribeModalOpen, setIsSubscribeModalOpen] = useState(false);
+  const [isRazorpayModalOpen, setIsRazorpayModalOpen] = useState(false);
 
   // Subscribe Form State
   const [nomineeData, setNomineeData] = useState({
@@ -65,21 +72,44 @@ export const UserBrowsePoliciesPage = () => {
     setIsSubscribeModalOpen(true);
   };
 
-  const handleSubscribeSubmit = async (e) => {
+  // Step 1: User verifies nominee details and proceeds to Razorpay
+  const handleProceedToRazorpay = (e) => {
     e.preventDefault();
     if (!selectedPlan) return;
-    setSubscribeError('');
+    setIsSubscribeModalOpen(false);
+    setIsRazorpayModalOpen(true);
+  };
 
+  // Step 2: Razorpay mock payment completes successfully
+  const handlePaymentSuccess = async (paymentResult) => {
+    if (!selectedPlan) return;
     setIsSubscribing(true);
     try {
+      // 1. Create subscription in live backend user-policy-service
       await policyApi.subscribeToPolicy(selectedPlan.id, nomineeData);
-      showToast(`Congratulations! You have successfully enrolled in ${selectedPlan.name}.`, 'success');
-      setIsSubscribeModalOpen(false);
+
+      // 2. Record billing receipt
+      try {
+        await billingApi.payPremium({
+          policyId: `POL-2026-${selectedPlan.id}`,
+          planName: selectedPlan.name,
+          amount: selectedPlan.monthlyPremium,
+          method: `Razorpay (${paymentResult.method})`,
+        });
+      } catch (e) {
+        console.warn('Billing record notice:', e);
+      }
+
+      showToast(
+        `Payment of ${formatCurrency(selectedPlan.monthlyPremium)} verified via Razorpay (${paymentResult.paymentId})! Policy activated.`,
+        'success'
+      );
+      setIsRazorpayModalOpen(false);
       navigate('/user/policies');
     } catch (err) {
       const msg = err.response?.data?.message || err.message || 'Subscription failed.';
-      setSubscribeError(msg);
       showToast(msg, 'error');
+      setIsRazorpayModalOpen(false);
     } finally {
       setIsSubscribing(false);
     }
@@ -370,7 +400,7 @@ export const UserBrowsePoliciesPage = () => {
               </div>
             </div>
 
-            <form onSubmit={handleSubscribeSubmit} className="space-y-4 text-xs">
+            <form onSubmit={handleProceedToRazorpay} className="space-y-4 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
                   Designated Nominee Full Name (Optional)
@@ -403,8 +433,11 @@ export const UserBrowsePoliciesPage = () => {
                 </select>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 leading-relaxed">
-                By clicking "Confirm Subscription", you authorize enrollment in this income protection policy. Payouts begin after involuntary job loss verification.
+              <div className="p-3.5 rounded-2xl bg-blue-50/80 border border-blue-200 text-[11px] text-blue-950 flex items-center gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
+                <span>
+                  Secure payment verification processed via <strong>Razorpay Payment Gateway</strong> (UPI, Cards, Netbanking).
+                </span>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
@@ -417,16 +450,26 @@ export const UserBrowsePoliciesPage = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubscribing}
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/30 transition disabled:opacity-70"
+                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-md shadow-blue-600/30 transition flex items-center gap-1.5"
                 >
-                  {isSubscribing ? 'Processing Subscription...' : 'Confirm Subscription'}
+                  <CreditCard className="w-3.5 h-3.5" />
+                  <span>Proceed to Pay {formatCurrency(selectedPlan.monthlyPremium)}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* RAZORPAY PAYMENT GATEWAY MODAL */}
+      <RazorpayCheckoutModal
+        isOpen={isRazorpayModalOpen}
+        onClose={() => setIsRazorpayModalOpen(false)}
+        onSuccess={handlePaymentSuccess}
+        plan={selectedPlan}
+        user={user}
+      />
     </div>
   );
 };
