@@ -2,53 +2,211 @@ import axiosClient from './axiosClient';
 import { MOCK_PAYMENTS, MOCK_LEDGER } from '../data/mockData';
 
 export const billingApi = {
+  // ==========================================
+  // HEALTH & PLANS
+  // ==========================================
+
   /**
-   * Get payment transactions for current user / policy
+   * Health check for Billing & Ledger Service
+   * GET /api/v1/billing/health
    */
-  getPayments: async (policyId) => {
+  getHealth: async () => {
+    const response = await axiosClient.get('/api/v1/billing/health');
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Retrieve all premium plans
+   * GET /api/v1/billing/plans
+   */
+  getPlans: async () => {
+    const response = await axiosClient.get('/api/v1/billing/plans');
+    return response.data?.data || response.data || [];
+  },
+
+  /**
+   * Calculate premium estimate using actuarial rules
+   * POST /api/v1/billing/premium/calculate
+   */
+  calculatePremium: async (calcData) => {
+    const response = await axiosClient.post('/api/v1/billing/premium/calculate', calcData);
+    return response.data?.data || response.data;
+  },
+
+  // ==========================================
+  // PAYMENT TRANSACTIONS (RAZORPAY & BILLING)
+  // ==========================================
+
+  /**
+   * Create Razorpay Payment Order (Test Mode)
+   * POST /api/v1/payments/create-order
+   * @param {Object} orderData - { userId, amount, subscriptionId, policyId, currency, description }
+   */
+  createPaymentOrder: async (orderData) => {
+    const response = await axiosClient.post('/api/v1/payments/create-order', {
+      userId: orderData.userId ? Number(orderData.userId) : null,
+      amount: Number(orderData.amount),
+      subscriptionId: orderData.subscriptionId ? Number(orderData.subscriptionId) : null,
+      policyId: orderData.policyId ? Number(orderData.policyId) : null,
+      currency: orderData.currency || 'INR',
+      description: orderData.description || 'Insurance Policy Premium',
+    });
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Verify Razorpay Payment Signature and write CREDIT entry to Financial Ledger
+   * POST /api/v1/payments/verify
+   * @param {Object} verifyData - { razorpayOrderId, razorpayPaymentId, razorpaySignature }
+   */
+  verifyPayment: async (verifyData) => {
+    const response = await axiosClient.post('/api/v1/payments/verify', {
+      razorpayOrderId: verifyData.razorpayOrderId,
+      razorpayPaymentId: verifyData.razorpayPaymentId,
+      razorpaySignature: verifyData.razorpaySignature || 'test_signature',
+    });
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Record payment failure / checkout dismissal
+   * POST /api/v1/payments/fail/{orderId}
+   */
+  recordPaymentFailure: async (orderId, reason = 'Checkout dismissed by user') => {
+    const response = await axiosClient.post(`/api/v1/payments/fail/${orderId}?reason=${encodeURIComponent(reason)}`);
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Retrieve payment history for a specific user
+   * GET /api/v1/payments/user/{userId}
+   */
+  getUserPayments: async (userId) => {
     try {
-      const url = policyId ? `/api/v1/billing/payments?policyId=${policyId}` : '/api/v1/billing/payments';
-      const response = await axiosClient.get(url);
-      return { data: response.data, isMock: false };
-    } catch {
+      const response = await axiosClient.get(`/api/v1/payments/user/${userId}`);
+      const list = response.data?.data || response.data;
+      return { data: Array.isArray(list) ? list : [], isMock: false };
+    } catch (err) {
+      console.warn('getUserPayments fallback notice:', err.message);
       return { data: MOCK_PAYMENTS, isMock: true };
     }
   },
 
   /**
-   * Get ledger entries from Billing & Ledger Service
+   * Retrieve payment transaction details by ID
+   * GET /api/v1/payments/{paymentId}
    */
-  getLedgerEntries: async () => {
+  getPaymentById: async (paymentId) => {
+    const response = await axiosClient.get(`/api/v1/payments/${paymentId}`);
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Compute valid HMAC-SHA256 signature helper for quick verification
+   * GET /api/v1/payments/demo/signature
+   */
+  getDemoSignature: async (orderId, paymentId) => {
+    const response = await axiosClient.get(`/api/v1/payments/demo/signature?orderId=${orderId}&paymentId=${paymentId}`);
+    return response.data?.data || response.data;
+  },
+
+  // ==========================================
+  // FINANCIAL LEDGER (IMMUTABLE AUDIT TRAIL)
+  // ==========================================
+
+  /**
+   * Retrieve immutable financial ledger entries for a user
+   * GET /api/v1/ledger/user/{userId}
+   */
+  getUserLedger: async (userId) => {
     try {
-      const response = await axiosClient.get('/api/v1/ledger/entries');
-      return { data: response.data, isMock: false };
-    } catch {
+      const response = await axiosClient.get(`/api/v1/ledger/user/${userId}`);
+      const list = response.data?.data || response.data;
+      return { data: Array.isArray(list) ? list : [], isMock: false };
+    } catch (err) {
+      console.warn('getUserLedger fallback notice:', err.message);
       return { data: MOCK_LEDGER, isMock: true };
     }
   },
 
   /**
-   * Process a simulated premium payment
+   * Retrieve all platform financial ledger entries (Admin)
+   * GET /api/v1/ledger/all
+   */
+  getAllLedgerAdmin: async () => {
+    try {
+      const response = await axiosClient.get('/api/v1/ledger/all');
+      const list = response.data?.data || response.data;
+      return { data: Array.isArray(list) ? list : [], isMock: false };
+    } catch (err) {
+      console.warn('getAllLedgerAdmin fallback notice:', err.message);
+      return { data: MOCK_LEDGER, isMock: true };
+    }
+  },
+
+  /**
+   * Retrieve ledger entry by Transaction ID
+   * GET /api/v1/ledger/{transactionId}
+   */
+  getLedgerByTransactionId: async (transactionId) => {
+    const response = await axiosClient.get(`/api/v1/ledger/${transactionId}`);
+    return response.data?.data || response.data;
+  },
+
+  // ==========================================
+  // SUBSCRIPTIONS (BILLING CYCLES & ACTIVE COVERAGE)
+  // ==========================================
+
+  /**
+   * Retrieve all platform subscriptions (Admin)
+   * GET /api/v1/subscriptions/all
+   */
+  getAllSubscriptionsAdmin: async () => {
+    try {
+      const response = await axiosClient.get('/api/v1/subscriptions/all');
+      const list = response.data?.data || response.data;
+      return { data: Array.isArray(list) ? list : [], isMock: false };
+    } catch (err) {
+      console.warn('getAllSubscriptionsAdmin fallback notice:', err.message);
+      return { data: [], isMock: true };
+    }
+  },
+
+  /**
+   * Retrieve subscriptions for a specific user
+   * GET /api/v1/subscriptions/user/{userId}
+   */
+  getUserSubscriptions: async (userId, status = null) => {
+    try {
+      const params = status && status !== 'ALL' ? { status } : {};
+      const response = await axiosClient.get(`/api/v1/subscriptions/user/${userId}`, { params });
+      const list = response.data?.data || response.data;
+      return { data: Array.isArray(list) ? list : [], isMock: false };
+    } catch (err) {
+      console.warn('getUserSubscriptions fallback notice:', err.message);
+      return { data: [], isMock: true };
+    }
+  },
+
+  /**
+   * Cancel an active subscription
+   * POST /api/v1/subscriptions/{id}/cancel
+   */
+  cancelSubscription: async (subscriptionId, reason = 'Cancelled by user') => {
+    const response = await axiosClient.post(`/api/v1/subscriptions/${subscriptionId}/cancel`, { reason });
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Backward-compatibility helper for paying simulated premium
    */
   payPremium: async (paymentDetails) => {
-    try {
-      const response = await axiosClient.post('/api/v1/billing/pay', paymentDetails);
-      return { data: response.data, isMock: false };
-    } catch {
-      const newPayment = {
-        id: `TXN-2026-${Math.floor(10000 + Math.random() * 90000)}`,
-        invoiceNumber: `INV-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-        policyId: paymentDetails.policyId || 'POL-2026-8812',
-        planName: paymentDetails.planName || 'Plus Professional Guard',
-        amount: paymentDetails.amount || 699,
-        date: new Date().toISOString().split('T')[0],
-        method: paymentDetails.method || 'UPI AutoPay (Simulated Demo)',
-        status: 'Paid',
-        ledgerEntryId: `LED-${Math.floor(10000 + Math.random() * 90000)}`,
-        receiptUrl: '#',
-      };
-      return { data: newPayment, isMock: true };
-    }
+    return billingApi.createPaymentOrder({
+      userId: paymentDetails.userId || 1,
+      amount: paymentDetails.amount || 299,
+      policyId: paymentDetails.policyId,
+      description: paymentDetails.planName || 'Monthly Premium Payment',
+    });
   },
 };
 

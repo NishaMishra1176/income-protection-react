@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import userApi from '../../api/userApi';
 import policyApi from '../../api/policyApi';
+import claimsApi from '../../api/claimsApi';
+import billingApi from '../../api/billingApi';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import MetricCard from '../../components/common/MetricCard';
@@ -27,6 +29,7 @@ export const AdminDashboardOverview = () => {
   const [users, setUsers] = useState([]);
   const [policies, setPolicies] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
+  const [claims, setClaims] = useState([]);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -34,15 +37,17 @@ export const AdminDashboardOverview = () => {
       setLoading(true);
       setError(null);
       try {
-        const [usersRes, policiesRes, subsRes] = await Promise.allSettled([
+        const [usersRes, policiesRes, subsRes, claimsRes] = await Promise.allSettled([
           userApi.getAllUsers(),
           policyApi.getAllPoliciesAdmin(),
-          policyApi.getAllSubscriptionsAdmin(),
+          billingApi.getAllSubscriptionsAdmin(),
+          claimsApi.getAllClaims(),
         ]);
 
         if (usersRes.status === 'fulfilled') setUsers(usersRes.value || []);
         if (policiesRes.status === 'fulfilled') setPolicies(policiesRes.value || []);
-        if (subsRes.status === 'fulfilled') setSubscriptions(subsRes.value || []);
+        if (subsRes.status === 'fulfilled') setSubscriptions(subsRes.value?.data || subsRes.value || []);
+        if (claimsRes.status === 'fulfilled') setClaims(claimsRes.value?.data || []);
       } catch (err) {
         console.error('Failed to load admin overview data', err);
         setError('Notice: Backend services communicating with local cache.');
@@ -58,6 +63,12 @@ export const AdminDashboardOverview = () => {
   const totalPolicies = policies.length;
   const activePolicies = policies.filter((p) => p.policyStatus === 'ACTIVE').length;
   const activeSubscriptions = subscriptions.filter((s) => s.status === 'ACTIVE' || !s.status).length;
+  const pendingClaimsCount = claims.filter(
+    (c) =>
+      c.status !== 'APPROVED' &&
+      c.status !== 'REJECTED' &&
+      c.status !== 'PAID'
+  ).length;
 
   // Calculate total monthly premium collections from subscriptions + active policies
   const totalPremiumCollections = subscriptions.reduce((sum, s) => sum + (Number(s.monthlyPremium) || 0), 0);
@@ -143,10 +154,10 @@ export const AdminDashboardOverview = () => {
         />
         <MetricCard
           title="Pending Claims"
-          value="2"
-          change="Under review"
-          trend="neutral"
-          subtitle="Awaiting sign-off"
+          value={pendingClaimsCount}
+          change={pendingClaimsCount > 0 ? "Under review" : "All cleared"}
+          trend={pendingClaimsCount > 0 ? "neutral" : "up"}
+          subtitle="Claims AI Engine"
           icon={FileCheck2}
           color="amber"
         />

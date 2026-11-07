@@ -57,7 +57,7 @@ export const RazorpayCheckoutModal = ({
 
       const premiumAmount = Number(plan.monthlyPremium) || 299;
 
-      // Call live Payment Service (:8085) to create Razorpay Order
+      // Call live Billing-Ledger Service (:8082 via API Gateway :8080) to create Razorpay Order
       paymentApi.createOrder({
         userId: user?.id || 1,
         policyId: plan.id || 1,
@@ -65,13 +65,15 @@ export const RazorpayCheckoutModal = ({
         currency: 'INR',
         description: `Premium for ${plan.name || 'Insurance Plan'}`
       }).then((res) => {
-        if (isMounted && res?.data?.orderId) {
-          setRazorpayOrderId(res.data.orderId);
-          setRazorpayKeyId(res.data.razorpayKeyId || 'rzp_test_51ZdummyKeyId');
+        const orderId = res?.orderId || res?.data?.orderId;
+        const keyId = res?.keyId || res?.razorpayKeyId || res?.data?.keyId || res?.data?.razorpayKeyId;
+        if (isMounted && orderId) {
+          setRazorpayOrderId(orderId);
+          setRazorpayKeyId(keyId || 'rzp_test_51ZdummyKeyId');
           setIsBackendConnected(true);
         }
       }).catch((err) => {
-        console.warn('[PaymentService] Order init notice (using local fallback):', err);
+        console.warn('[BillingLedgerGateway] Order init notice:', err);
         if (isMounted) {
           setRazorpayOrderId(`order_${Math.random().toString(36).substring(2, 10).toUpperCase()}`);
           setIsBackendConnected(false);
@@ -96,7 +98,7 @@ export const RazorpayCheckoutModal = ({
     }, 700);
 
     setTimeout(() => {
-      setProcessingStatus('Payment captured. Verifying HMAC-SHA256 signature with Payment Service (:8085)...');
+      setProcessingStatus('Payment captured. Verifying signature with Billing & Ledger Service via Gateway (:8080)...');
     }, 1400);
 
     setTimeout(async () => {
@@ -110,14 +112,13 @@ export const RazorpayCheckoutModal = ({
           razorpayOrderId: activeOrderId,
           razorpayPaymentId: generatedPayId,
           razorpaySignature: 'test_signature',
-          paymentMethod: method.toUpperCase(),
         });
-        if (verifyRes?.success) {
+        if (verifyRes?.success || verifyRes?.status === 'SUCCESS' || verifyRes?.id) {
           backendConfirmed = true;
-          console.log('[PaymentService :8085] Payment verified and saved in MySQL payment_db:', verifyRes.data);
+          console.log('[Billing-Ledger via Gateway :8080] Payment verified and ledger entry recorded:', verifyRes);
         }
       } catch (err) {
-        console.warn('[PaymentService] Verification notice:', err);
+        console.warn('[Billing-Ledger] Verification notice:', err);
       }
 
       const result = {

@@ -2,82 +2,248 @@ import axiosClient from './axiosClient';
 import { MOCK_CLAIMS } from '../data/mockData';
 
 export const claimsApi = {
+  // ==========================================
+  // USER CLAIM ENDPOINTS
+  // ==========================================
+
   /**
    * Submit a new income protection claim
-   * @param {Object} claimData - { policyId, jobLossDate, reason, description, claimedAmount }
+   * POST /api/v1/claims (via API Gateway :8080 -> Claims AI Service :8083)
+   * @param {Object} claimData - { userId, userName, userEmail, userPolicyId, policyName, claimAmount, reason, incidentDate }
    */
   submitClaim: async (claimData) => {
     try {
-      const response = await axiosClient.post('/api/v1/claims', claimData);
-      return { data: response.data, isMock: false };
-    } catch {
-      const newClaim = {
-        id: `CLM-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-        policyId: claimData.policyId || 'POL-2026-8812',
-        planName: claimData.planName || 'Plus Professional Guard',
-        claimType: claimData.reason || 'Corporate Restructuring / Layoff',
-        jobLossDate: claimData.jobLossDate || new Date().toISOString().split('T')[0],
-        submissionDate: new Date().toISOString().split('T')[0],
-        claimedAmount: Number(claimData.claimedAmount) || 50000,
-        approvedAmount: null,
-        status: 'Submitted',
-        reasonDescription: claimData.description || 'Involuntary job termination due to organizational changes.',
-        documents: claimData.documents || [
-          { name: 'Layoff_Notice_Letter.pdf', size: '1.4 MB', verified: false },
-        ],
-        timeline: [
-          { step: 'Claim Submitted', date: 'Just now', status: 'completed', note: 'Claim received via portal' },
-          { step: 'AI Document Parsing', date: 'Pending queue', status: 'in-progress', note: 'Awaiting OCR verification' },
-          { step: 'Eligibility & Waiting Period Check', date: 'Upcoming', status: 'pending', note: 'System criteria verification' },
-          { step: 'Underwriter Review', date: 'Upcoming', status: 'pending', note: 'Claims adjudicator sign-off' },
-          { step: 'Final Disbursement', date: 'Pending', status: 'pending', note: 'Disbursement to registered account' },
-        ],
-      };
-      return { data: newClaim, isMock: true };
+      const response = await axiosClient.post('/api/v1/claims', {
+        userId: claimData.userId ? Number(claimData.userId) : null,
+        userName: claimData.userName,
+        userEmail: claimData.userEmail,
+        userPolicyId: claimData.userPolicyId ? Number(claimData.userPolicyId) : null,
+        policyName: claimData.policyName || 'Income Protection Policy',
+        claimAmount: Number(claimData.claimAmount),
+        reason: claimData.reason || 'Involuntary employment termination',
+        incidentDate: claimData.incidentDate,
+      });
+      const data = response.data?.data || response.data;
+      return { data, isMock: false };
+    } catch (err) {
+      console.warn('submitClaim gateway notice:', err.message);
+      throw err;
     }
   },
 
   /**
-   * Get all claims for the user
+   * Retrieve all claims submitted by the currently logged-in user
+   * GET /api/v1/claims/my-claims
+   * @param {string} [status] - Optional filter (SUBMITTED, UNDER_REVIEW, APPROVED, REJECTED, etc.)
    */
-  getClaimHistory: async (userId) => {
+  getMyClaims: async (status = null) => {
     try {
-      const url = userId ? `/api/v1/claims/user/${userId}` : '/api/v1/claims';
-      const response = await axiosClient.get(url);
-      return { data: response.data, isMock: false };
-    } catch {
+      const params = status && status !== 'ALL' ? { status } : {};
+      const response = await axiosClient.get('/api/v1/claims/my-claims', { params });
+      const list = response.data?.data || response.data;
+      return { data: Array.isArray(list) ? list : [], isMock: false };
+    } catch (err) {
+      console.warn('getMyClaims fallback notice:', err.message);
       return { data: MOCK_CLAIMS, isMock: true };
     }
   },
 
   /**
-   * Get single claim details
+   * Retrieve claims filed under a specific user ID
+   * GET /api/v1/claims/user/{userId}
+   */
+  getClaimsByUserId: async (userId) => {
+    try {
+      const response = await axiosClient.get(`/api/v1/claims/user/${userId}`);
+      const list = response.data?.data || response.data;
+      return { data: Array.isArray(list) ? list : [], isMock: false };
+    } catch (err) {
+      console.warn('getClaimsByUserId fallback notice:', err.message);
+      return { data: MOCK_CLAIMS, isMock: true };
+    }
+  },
+
+  /**
+   * Retrieve complete claim details by ID (includes documents, assessment, and status history)
+   * GET /api/v1/claims/{id}
    */
   getClaimById: async (id) => {
     try {
       const response = await axiosClient.get(`/api/v1/claims/${id}`);
-      return { data: response.data, isMock: false };
-    } catch {
-      const found = MOCK_CLAIMS.find((c) => c.id === id) || MOCK_CLAIMS[0];
+      const data = response.data?.data || response.data;
+      return { data, isMock: false };
+    } catch (err) {
+      console.warn('getClaimById fallback notice:', err.message);
+      const found = MOCK_CLAIMS.find((c) => String(c.id) === String(id)) || MOCK_CLAIMS[0];
       return { data: found, isMock: true };
     }
   },
 
   /**
-   * Upload supporting document for claim
+   * Retrieve claim by claim number (e.g. CLM-2026-001001)
+   * GET /api/v1/claims/number/{claimNumber}
    */
-  uploadDocument: async (claimId, formData) => {
+  getClaimByNumber: async (claimNumber) => {
+    const response = await axiosClient.get(`/api/v1/claims/number/${claimNumber}`);
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Upload supporting evidence file for a claim (TERMINATION_LETTER, SALARY_SLIP, IDENTITY_PROOF, etc.)
+   * POST /api/v1/claims/{id}/documents (multipart/form-data)
+   */
+  uploadDocument: async (claimId, documentType, file) => {
+    const formData = new FormData();
+    formData.append('documentType', documentType);
+    formData.append('file', file);
+
+    const response = await axiosClient.post(`/api/v1/claims/${claimId}/documents`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Retrieve document metadata attached to a specific claim
+   * GET /api/v1/claims/{id}/documents
+   */
+  getClaimDocuments: async (claimId) => {
+    const response = await axiosClient.get(`/api/v1/claims/${claimId}/documents`);
+    return response.data?.data || response.data || [];
+  },
+
+  /**
+   * Download a supporting document file
+   * GET /api/v1/claims/{id}/documents/{documentId}/download
+   */
+  downloadDocument: async (claimId, documentId, fileName = 'document.pdf') => {
+    const response = await axiosClient.get(
+      `/api/v1/claims/${claimId}/documents/${documentId}/download`,
+      { responseType: 'blob' }
+    );
+    const blob = new Blob([response.data]);
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', fileName);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+    return true;
+  },
+
+  /**
+   * Track claim status lifecycle timeline
+   * GET /api/v1/claims/{id}/tracking
+   */
+  getClaimTimeline: async (claimId) => {
+    const response = await axiosClient.get(`/api/v1/claims/${claimId}/tracking`);
+    return response.data?.data || response.data || [];
+  },
+
+  // ==========================================
+  // ADMIN ADJUDICATION ENDPOINTS
+  // ==========================================
+
+  /**
+   * Retrieve all claims across the platform with optional status filter & search keyword (Admin)
+   * GET /api/v1/claims
+   */
+  getAllClaims: async (status = null, keyword = null) => {
     try {
-      const response = await axiosClient.post(`/api/v1/claims/${claimId}/documents`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      return { data: response.data, isMock: false };
-    } catch {
-      return {
-        data: { message: 'Document uploaded and queued for automated OCR verification.' },
-        isMock: true,
-      };
+      const params = {};
+      if (status && status !== 'ALL') params.status = status;
+      if (keyword && keyword.trim()) params.keyword = keyword.trim();
+
+      const response = await axiosClient.get('/api/v1/claims', { params });
+      const list = response.data?.data || response.data;
+      return { data: Array.isArray(list) ? list : [], isMock: false };
+    } catch (err) {
+      console.warn('getAllClaims fallback notice:', err.message);
+      return { data: MOCK_CLAIMS, isMock: true };
     }
+  },
+
+  /**
+   * Approve an insurance claim (Admin)
+   * PUT /api/v1/claims/{id}/approve
+   */
+  approveClaim: async (claimId, remarks = 'Claim verified and approved for benefit disbursement.') => {
+    const response = await axiosClient.put(`/api/v1/claims/${claimId}/approve`, { remarks });
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Reject an insurance claim (Admin)
+   * PUT /api/v1/claims/{id}/reject
+   */
+  rejectClaim: async (claimId, remarks = 'Claim does not satisfy policy criteria.') => {
+    const response = await axiosClient.put(`/api/v1/claims/${claimId}/reject`, { remarks });
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Request additional supporting documentation from claimant (Admin)
+   * PUT /api/v1/claims/{id}/request-documents
+   */
+  requestAdditionalDocuments: async (claimId, remarks) => {
+    const response = await axiosClient.put(`/api/v1/claims/${claimId}/request-documents`, { remarks });
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Update claim status across lifecycle stages (Admin)
+   * PUT /api/v1/claims/{id}/status
+   */
+  updateClaimStatus: async (claimId, status, remarks = '') => {
+    const response = await axiosClient.put(`/api/v1/claims/${claimId}/status`, {
+      status,
+      remarks,
+    });
+    return response.data?.data || response.data;
+  },
+
+  // ==========================================
+  // AI VERIFICATION & RISK ASSESSMENT ENDPOINTS
+  // ==========================================
+
+  /**
+   * Execute AI Document Verification on a Claim
+   * POST /api/v1/ai/verify-documents/{claimId}
+   */
+  runAiVerification: async (claimId) => {
+    const response = await axiosClient.post(`/api/v1/ai/verify-documents/${claimId}`);
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Execute AI Claim Risk Assessment
+   * POST /api/v1/ai/assess-claim/{claimId}
+   */
+  runAiAssessment: async (claimId) => {
+    const response = await axiosClient.post(`/api/v1/ai/assess-claim/${claimId}`);
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Get existing AI Assessment for a Claim
+   * GET /api/v1/ai/assessment/{claimId}
+   */
+  getAiAssessment: async (claimId) => {
+    const response = await axiosClient.get(`/api/v1/ai/assessment/${claimId}`);
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Get Document Verification Report for a Claim
+   * GET /api/v1/ai/verification-report/{claimId}
+   */
+  getAiVerificationReport: async (claimId) => {
+    const response = await axiosClient.get(`/api/v1/ai/verification-report/${claimId}`);
+    return response.data?.data || response.data;
   },
 };
 

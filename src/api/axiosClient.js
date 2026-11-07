@@ -1,8 +1,11 @@
 import axios from 'axios';
 
-// Default gateway URL and direct service fallback
+// Default gateway URL and direct microservice endpoints
 const DEFAULT_GATEWAY_URL = 'http://localhost:8080';
 const DEFAULT_DIRECT_AUTH_URL = 'http://localhost:8081';
+const DEFAULT_DIRECT_BILLING_URL = 'http://localhost:8082';
+const DEFAULT_DIRECT_CLAIMS_URL = 'http://localhost:8083';
+const DEFAULT_DIRECT_NOTIFICATION_URL = 'http://localhost:8084';
 
 export const getStoredApiBaseUrl = () => {
   return localStorage.getItem('api_target_url') || import.meta.env.VITE_API_BASE_URL || DEFAULT_GATEWAY_URL;
@@ -34,7 +37,7 @@ const notifyStatusChange = (status) => {
 
 const axiosClient = axios.create({
   baseURL: getStoredApiBaseUrl(),
-  timeout: 5000,
+  timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -54,7 +57,7 @@ axiosClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor: handle automatic fallback between Port 8080 and 8081
+// Response interceptor: handle automatic fallback between API Gateway (:8080) and direct microservice ports
 axiosClient.interceptors.response.use(
   (response) => {
     notifyStatusChange(true);
@@ -68,28 +71,47 @@ axiosClient.interceptors.response.use(
       error.message?.includes('ERR_CONNECTION_REFUSED') ||
       !error.response;
 
-    // If request to port 8080 failed due to connection refused, and not retried yet, try port 8081 directly for user-policy-service
-    if (
-      isNetworkError &&
-      !config._retry &&
-      (config.baseURL.includes(':8080') ||
-        config.url?.includes('/api/v1/auth') ||
-        config.url?.includes('/api/v1/users') ||
-        config.url?.includes('/api/v1/admin') ||
-        config.url?.includes('/api/v1/policies') ||
-        config.url?.includes('/api/v1/user-policies'))
-    ) {
+    // If request to port 8080 failed due to network error, retry directly to the respective microservice
+    if (isNetworkError && !config._retry) {
       config._retry = true;
-      try {
-        config.baseURL = DEFAULT_DIRECT_AUTH_URL;
-        const retryResponse = await axios(config);
-        // If 8081 succeeded, remember it for subsequent calls
-        setStoredApiBaseUrl(DEFAULT_DIRECT_AUTH_URL);
-        notifyStatusChange(true);
-        return retryResponse;
-      } catch (retryErr) {
-        notifyStatusChange(false);
-        return Promise.reject(retryErr);
+      let directUrl = null;
+
+      const urlPath = config.url || '';
+      if (
+        urlPath.includes('/api/v1/auth') ||
+        urlPath.includes('/api/v1/users') ||
+        urlPath.includes('/api/v1/roles') ||
+        urlPath.includes('/api/v1/admin') ||
+        urlPath.includes('/api/v1/policies') ||
+        urlPath.includes('/api/v1/user-policies')
+      ) {
+        directUrl = DEFAULT_DIRECT_AUTH_URL;
+      } else if (
+        urlPath.includes('/api/v1/billing') ||
+        urlPath.includes('/api/v1/ledger') ||
+        urlPath.includes('/api/v1/payments') ||
+        urlPath.includes('/api/v1/subscriptions')
+      ) {
+        directUrl = DEFAULT_DIRECT_BILLING_URL;
+      } else if (
+        urlPath.includes('/api/v1/claims') ||
+        urlPath.includes('/api/v1/ai')
+      ) {
+        directUrl = DEFAULT_DIRECT_CLAIMS_URL;
+      } else if (urlPath.includes('/api/v1/notifications')) {
+        directUrl = DEFAULT_DIRECT_NOTIFICATION_URL;
+      }
+
+      if (directUrl) {
+        try {
+          config.baseURL = directUrl;
+          const retryResponse = await axios(config);
+          notifyStatusChange(true);
+          return retryResponse;
+        } catch (retryErr) {
+          notifyStatusChange(false);
+          return Promise.reject(retryErr);
+        }
       }
     }
 

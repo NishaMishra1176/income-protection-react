@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import policyApi from '../../api/policyApi';
+import claimsApi from '../../api/claimsApi';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import MetricCard from '../../components/common/MetricCard';
@@ -26,15 +27,17 @@ export const UserDashboardOverview = () => {
   const { user } = useAuth();
   const [activePolicies, setActivePolicies] = useState([]);
   const [availablePlans, setAvailablePlans] = useState([]);
+  const [myClaims, setMyClaims] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchUserData = async () => {
       setLoading(true);
       try {
-        const [myPoliciesRes, activePlansRes] = await Promise.allSettled([
+        const [myPoliciesRes, activePlansRes, myClaimsRes] = await Promise.allSettled([
           policyApi.getMySubscriptions(),
           policyApi.getActivePolicies(),
+          claimsApi.getMyClaims(),
         ]);
 
         if (myPoliciesRes.status === 'fulfilled') {
@@ -42,6 +45,9 @@ export const UserDashboardOverview = () => {
         }
         if (activePlansRes.status === 'fulfilled') {
           setAvailablePlans(activePlansRes.value?.data || []);
+        }
+        if (myClaimsRes.status === 'fulfilled') {
+          setMyClaims(myClaimsRes.value?.data || []);
         }
       } catch (err) {
         console.error('Failed to load user overview', err);
@@ -62,6 +68,10 @@ export const UserDashboardOverview = () => {
     (sum, p) => sum + (Number(p.monthlyPremium) || 0),
     0
   );
+
+  const pendingClaims = myClaims.filter(
+    (c) => c.status !== 'APPROVED' && c.status !== 'REJECTED' && c.status !== 'PAID'
+  ).length;
 
   const displayName = user?.firstName || user?.username || 'Valued Member';
 
@@ -134,10 +144,22 @@ export const UserDashboardOverview = () => {
         />
         <MetricCard
           title="My Claims Status"
-          value="0 Active"
-          subtitle="No pending claims"
+          value={
+            pendingClaims > 0
+              ? `${pendingClaims} In Review`
+              : myClaims.length > 0
+              ? `${myClaims.length} Filed`
+              : '0 Active'
+          }
+          subtitle={
+            pendingClaims > 0
+              ? 'Claims AI Adjudication'
+              : myClaims.length > 0
+              ? 'All claims adjudicated'
+              : 'No pending claims'
+          }
           icon={Clock}
-          color="slate"
+          color={pendingClaims > 0 ? 'amber' : myClaims.length > 0 ? 'emerald' : 'slate'}
         />
       </div>
 

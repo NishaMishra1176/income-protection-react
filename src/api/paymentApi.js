@@ -1,98 +1,82 @@
-import axios from 'axios';
-
-const PAYMENT_SERVICE_URL = import.meta.env.VITE_PAYMENT_SERVICE_URL || 'http://localhost:8085';
-const GATEWAY_URL = 'http://localhost:8080';
-
-// Custom axios client for Payment Service with Gateway fallback
-const paymentClient = axios.create({
-  timeout: 6000,
-  headers: {
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-  },
-});
-
-// Attach JWT token if available
-paymentClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token && !token.startsWith('DEMO_JWT_')) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
+import axiosClient from './axiosClient';
 
 /**
- * Execute request against Direct Payment Service (:8085), falling back to Gateway (:8080)
+ * Payment API for Razorpay Test Mode & Microservice Ledger Transactions
+ * Proxied via Spring Cloud API Gateway (:8080) -> Billing-Ledger Service (:8082)
  */
-const requestWithFallback = async (method, path, data = null, params = null) => {
-  try {
-    const url = `${PAYMENT_SERVICE_URL}${path}`;
-    const response = await paymentClient({ method, url, data, params });
-    return response.data;
-  } catch (directErr) {
-    // Fallback via API Gateway
-    try {
-      const gatewayUrl = `${GATEWAY_URL}${path}`;
-      const response = await paymentClient({ method, url: gatewayUrl, data, params });
-      return response.data;
-    } catch {
-      throw directErr;
-    }
-  }
-};
-
 export const paymentApi = {
   /**
    * Create Razorpay payment order
+   * POST /api/v1/payments/create-order
    */
-  createOrder: async ({ userId, policyId, amount, currency = 'INR', description = '' }) => {
-    return await requestWithFallback('POST', '/api/payments/create-order', {
-      userId,
-      policyId,
-      amount,
+  createOrder: async ({ userId, policyId, subscriptionId, amount, currency = 'INR', description = '' }) => {
+    const response = await axiosClient.post('/api/v1/payments/create-order', {
+      userId: userId ? Number(userId) : null,
+      policyId: policyId ? Number(policyId) : null,
+      subscriptionId: subscriptionId ? Number(subscriptionId) : null,
+      amount: Number(amount),
       currency,
       description,
     });
+    return response.data?.data || response.data;
   },
 
   /**
-   * Verify HMAC-SHA256 signature on backend
+   * Verify HMAC-SHA256 signature on backend and write CREDIT entry to Financial Ledger
+   * POST /api/v1/payments/verify
    */
-  verifyPayment: async ({ razorpayOrderId, razorpayPaymentId, razorpaySignature, paymentMethod = 'UPI' }) => {
-    return await requestWithFallback('POST', '/api/payments/verify', {
+  verifyPayment: async ({ razorpayOrderId, razorpayPaymentId, razorpaySignature }) => {
+    const response = await axiosClient.post('/api/v1/payments/verify', {
       razorpayOrderId,
       razorpayPaymentId,
-      razorpaySignature,
-      paymentMethod,
+      razorpaySignature: razorpaySignature || 'test_signature',
     });
+    return response.data?.data || response.data;
   },
 
   /**
-   * Get payment details by payment record ID
+   * Record payment failure
+   * POST /api/v1/payments/fail/{orderId}
+   */
+  recordFailure: async (orderId, reason = 'Checkout dismissed or failed') => {
+    const response = await axiosClient.post(`/api/v1/payments/fail/${orderId}?reason=${encodeURIComponent(reason)}`);
+    return response.data?.data || response.data;
+  },
+
+  /**
+   * Get payment details by primary payment ID
+   * GET /api/v1/payments/{paymentId}
    */
   getPaymentById: async (paymentId) => {
-    return await requestWithFallback('GET', `/api/payments/${paymentId}`);
+    const response = await axiosClient.get(`/api/v1/payments/${paymentId}`);
+    return response.data?.data || response.data;
   },
 
   /**
-   * Get payment history for current user
+   * Get payment history for a user
+   * GET /api/v1/payments/user/{userId}
    */
   getUserPayments: async (userId) => {
-    return await requestWithFallback('GET', `/api/payments/user/${userId}`);
+    const response = await axiosClient.get(`/api/v1/payments/user/${userId}`);
+    return response.data?.data || response.data || [];
   },
 
   /**
    * Get payment details by Razorpay Order ID
+   * GET /api/v1/payments/order/{orderId}
    */
   getPaymentByOrderId: async (orderId) => {
-    return await requestWithFallback('GET', `/api/payments/order/${orderId}`);
+    const response = await axiosClient.get(`/api/v1/payments/order/${orderId}`);
+    return response.data?.data || response.data;
   },
 
   /**
    * Compute authentic HMAC-SHA256 signature for test validation
+   * GET /api/v1/payments/demo/signature
    */
   getDemoSignature: async (orderId, paymentId) => {
-    return await requestWithFallback('GET', `/api/payments/demo/signature?orderId=${orderId}&paymentId=${paymentId}`);
+    const response = await axiosClient.get(`/api/v1/payments/demo/signature?orderId=${orderId}&paymentId=${paymentId}`);
+    return response.data?.data || response.data;
   },
 };
 
