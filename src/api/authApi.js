@@ -34,6 +34,33 @@ export const authApi = {
     const response = await axiosClient.get('/api/v1/auth/me');
     return response.data;
   },
+
+  /**
+   * Request a password reset link
+   * @param {string} emailOrUsername
+   */
+  forgotPassword: async (emailOrUsername) => {
+    const response = await axiosClient.post('/api/v1/auth/forgot-password', { emailOrUsername });
+    return response.data;
+  },
+
+  /**
+   * Reset password with verified token
+   * @param {Object} data - { token, newPassword, confirmPassword }
+   */
+  resetPassword: async (data) => {
+    const response = await axiosClient.post('/api/v1/auth/reset-password', data);
+    return response.data;
+  },
+
+  /**
+   * Verify if a reset token is valid and not expired
+   * @param {string} token
+   */
+  verifyResetToken: async (token) => {
+    const response = await axiosClient.get(`/api/v1/auth/verify-reset-token?token=${encodeURIComponent(token)}`);
+    return response.data;
+  },
 };
 
 export default authApi;

@@ -65,8 +65,8 @@ export const RazorpayCheckoutModal = ({
         currency: 'INR',
         description: `Premium for ${plan.name || 'Insurance Plan'}`
       }).then((res) => {
-        const orderId = res?.orderId || res?.data?.orderId;
-        const keyId = res?.keyId || res?.razorpayKeyId || res?.data?.keyId || res?.data?.razorpayKeyId;
+        const orderId = res?.razorpayOrderId || res?.data?.razorpayOrderId || res?.orderId || res?.data?.orderId;
+        const keyId = res?.razorpayKeyId || res?.data?.razorpayKeyId || res?.keyId || res?.data?.keyId;
         if (isMounted && orderId) {
           setRazorpayOrderId(orderId);
           setRazorpayKeyId(keyId || 'rzp_test_51ZdummyKeyId');

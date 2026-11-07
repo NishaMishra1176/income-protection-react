@@ -87,8 +87,12 @@ export const billingApi = {
       const list = response.data?.data || response.data;
       return { data: Array.isArray(list) ? list : [], isMock: false };
     } catch (err) {
-      console.warn('getUserPayments fallback notice:', err.message);
-      return { data: MOCK_PAYMENTS, isMock: true };
+      console.warn('getUserPayments notice:', err.message);
+      const token = localStorage.getItem('token');
+      if (token && token.startsWith('DEMO_JWT_')) {
+        return { data: MOCK_PAYMENTS, isMock: true };
+      }
+      return { data: [], isMock: false, error: err.message };
     }
   },
 
@@ -124,8 +128,12 @@ export const billingApi = {
       const list = response.data?.data || response.data;
       return { data: Array.isArray(list) ? list : [], isMock: false };
     } catch (err) {
-      console.warn('getUserLedger fallback notice:', err.message);
-      return { data: MOCK_LEDGER, isMock: true };
+      console.warn('getUserLedger notice:', err.message);
+      const token = localStorage.getItem('token');
+      if (token && token.startsWith('DEMO_JWT_')) {
+        return { data: MOCK_LEDGER, isMock: true };
+      }
+      return { data: [], isMock: false, error: err.message };
     }
   },
 

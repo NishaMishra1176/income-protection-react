@@ -86,19 +86,10 @@ export const UserBrowsePoliciesPage = () => {
     setIsSubscribing(true);
     try {
       // 1. Create subscription in live backend user-policy-service
-      await policyApi.subscribeToPolicy(selectedPlan.id, nomineeData);
-
-      // 2. Record billing receipt
-      try {
-        await billingApi.payPremium({
-          policyId: `POL-2026-${selectedPlan.id}`,
-          planName: selectedPlan.name,
-          amount: selectedPlan.monthlyPremium,
-          method: `Razorpay (${paymentResult.method})`,
-        });
-      } catch (e) {
-        console.warn('Billing record notice:', e);
-      }
+      await policyApi.subscribeToPolicy(selectedPlan.id, {
+        ...nomineeData,
+        paymentReference: paymentResult.paymentId,
+      });
 
       showToast(
         `Payment of ${formatCurrency(selectedPlan.monthlyPremium)} verified via Razorpay (${paymentResult.paymentId})! Policy activated.`,

@@ -37,7 +37,7 @@ export const UserDashboardOverview = () => {
         const [myPoliciesRes, activePlansRes, myClaimsRes] = await Promise.allSettled([
           policyApi.getMySubscriptions(),
           policyApi.getActivePolicies(),
-          claimsApi.getMyClaims(),
+          claimsApi.getMyClaims(null, user?.id),
         ]);
 
         if (myPoliciesRes.status === 'fulfilled') {
@@ -57,7 +57,7 @@ export const UserDashboardOverview = () => {
     };
 
     fetchUserData();
-  }, []);
+  }, [user]);
 
   const totalMonthlyBenefit = activePolicies.reduce(
     (sum, p) => sum + (Number(p.monthlyIncomeBenefit) || 0),

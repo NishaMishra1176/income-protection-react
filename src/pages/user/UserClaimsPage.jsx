@@ -18,9 +18,11 @@ import {
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import claimsApi from '../../api/claimsApi';
+import { useAuth } from '../../context/AuthContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 
 export const UserClaimsPage = () => {
+  const { user } = useAuth();
   const [claims, setClaims] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedClaim, setSelectedClaim] = useState(null);
@@ -30,7 +32,7 @@ export const UserClaimsPage = () => {
   const fetchMyClaims = async () => {
     setLoading(true);
     try {
-      const res = await claimsApi.getMyClaims();
+      const res = await claimsApi.getMyClaims(null, user?.id);
       setClaims(res.data || []);
     } catch (err) {
       console.warn('Could not load user claims', err);
@@ -41,7 +43,7 @@ export const UserClaimsPage = () => {
 
   useEffect(() => {
     fetchMyClaims();
-  }, []);
+  }, [user]);
 
   const handleOpenDetails = async (claim) => {
     setIsDetailModalOpen(true);
@@ -49,8 +51,21 @@ export const UserClaimsPage = () => {
     setSelectedClaim(claim);
 
     try {
-      const res = await claimsApi.getClaimById(claim.id);
-      setSelectedClaim(res.data || claim);
+      const [fullRes, docsRes, assessRes] = await Promise.allSettled([
+        claimsApi.getClaimById(claim.id),
+        claimsApi.getDocuments(claim.id),
+        claimsApi.getAiAssessment(claim.id),
+      ]);
+
+      const fullData = fullRes.status === 'fulfilled' ? (fullRes.value?.data || fullRes.value) : claim;
+      const docs = docsRes.status === 'fulfilled' ? (docsRes.value?.data || docsRes.value) : [];
+      const assess = assessRes.status === 'fulfilled' ? (assessRes.value?.data || assessRes.value) : null;
+
+      setSelectedClaim({
+        ...fullData,
+        documents: (Array.isArray(docs) && docs.length > 0) ? docs : (fullData?.documents || []),
+        assessment: assess || fullData?.assessment || null,
+      });
     } catch (err) {
       console.warn('Failed to load full claim details', err);
     } finally {

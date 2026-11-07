@@ -33,18 +33,40 @@ export const claimsApi = {
 
   /**
    * Retrieve all claims submitted by the currently logged-in user
-   * GET /api/v1/claims/my-claims
+   * GET /api/v1/claims/my-claims (with automatic fallback to /api/v1/claims/user/{userId})
    * @param {string} [status] - Optional filter (SUBMITTED, UNDER_REVIEW, APPROVED, REJECTED, etc.)
+   * @param {number} [userId] - Optional fallback user ID
    */
-  getMyClaims: async (status = null) => {
+  getMyClaims: async (status = null, userId = null) => {
     try {
       const params = status && status !== 'ALL' ? { status } : {};
       const response = await axiosClient.get('/api/v1/claims/my-claims', { params });
-      const list = response.data?.data || response.data;
+      let list = response.data?.data || response.data;
+      if (Array.isArray(list) && list.length > 0) {
+        return { data: list, isMock: false };
+      }
+      if (userId) {
+        try {
+          const userRes = await axiosClient.get(`/api/v1/claims/user/${userId}`);
+          const uList = userRes.data?.data || userRes.data;
+          if (Array.isArray(uList) && uList.length > 0) {
+            return { data: uList, isMock: false };
+          }
+        } catch (e) {}
+      }
       return { data: Array.isArray(list) ? list : [], isMock: false };
     } catch (err) {
-      console.warn('getMyClaims fallback notice:', err.message);
-      return { data: MOCK_CLAIMS, isMock: true };
+      console.warn('getMyClaims notice:', err.message);
+      if (userId) {
+        try {
+          const userRes = await axiosClient.get(`/api/v1/claims/user/${userId}`);
+          const uList = userRes.data?.data || userRes.data;
+          if (Array.isArray(uList)) {
+            return { data: uList, isMock: false };
+          }
+        } catch (e) {}
+      }
+      return { data: [], isMock: false, error: err.message };
     }
   },
 

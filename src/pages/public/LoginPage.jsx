@@ -197,13 +197,12 @@ export const LoginPage = () => {
                   <label className="block text-xs font-bold text-slate-700">
                     Password
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => showToast('Password reset link sent to your registered email.', 'info')}
+                  <Link
+                    to="/forgot-password"
                     className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 transition"
                   >
                     Forgot password?
-                  </button>
+                  </Link>
                 </div>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">

@@ -11,20 +11,29 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   FileText,
+  PlusCircle,
+  ExternalLink,
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import billingApi from '../../api/billingApi';
+import policyApi from '../../api/policyApi';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+import RazorpayCheckoutModal from '../../components/common/RazorpayCheckoutModal';
 
 export const UserBillingPage = () => {
   const { user } = useAuth();
   const [payments, setPayments] = useState([]);
   const [ledgerEntries, setLedgerEntries] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
+  const [activePlans, setActivePlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('payments'); // 'payments' or 'ledger'
+
+  // Modal State for On-Demand Dynamic Payment
+  const [isRazorpayModalOpen, setIsRazorpayModalOpen] = useState(false);
+  const [paymentPlan, setPaymentPlan] = useState(null);
 
   const { showToast } = useNotification();
 
@@ -32,10 +41,12 @@ export const UserBillingPage = () => {
     setLoading(true);
     const userId = user?.id || 1;
     try {
-      const [paymentsRes, ledgerRes, subsRes] = await Promise.allSettled([
+      const [paymentsRes, ledgerRes, userSubsRes, billingSubsRes, plansRes] = await Promise.allSettled([
         billingApi.getUserPayments(userId),
         billingApi.getUserLedger(userId),
+        policyApi.getMySubscriptions(),
         billingApi.getUserSubscriptions(userId),
+        policyApi.getActivePolicies(),
       ]);
 
       if (paymentsRes.status === 'fulfilled') {
@@ -44,8 +55,19 @@ export const UserBillingPage = () => {
       if (ledgerRes.status === 'fulfilled') {
         setLedgerEntries(ledgerRes.value?.data || []);
       }
-      if (subsRes.status === 'fulfilled') {
-        setSubscriptions(subsRes.value?.data || []);
+
+      // Combine subscriptions
+      let combinedSubs = [];
+      if (userSubsRes.status === 'fulfilled' && Array.isArray(userSubsRes.value?.data)) {
+        combinedSubs = userSubsRes.value.data;
+      }
+      if (combinedSubs.length === 0 && billingSubsRes.status === 'fulfilled' && Array.isArray(billingSubsRes.value?.data)) {
+        combinedSubs = billingSubsRes.value.data;
+      }
+      setSubscriptions(combinedSubs);
+
+      if (plansRes.status === 'fulfilled') {
+        setActivePlans(plansRes.value?.data || []);
       }
     } catch (err) {
       console.warn('Could not load user billing history', err);
@@ -58,6 +80,28 @@ export const UserBillingPage = () => {
     fetchUserData();
   }, [user]);
 
+  const handleOpenPayment = () => {
+    const activeSub = subscriptions.find((s) => (s.status || '').toUpperCase() === 'ACTIVE') || subscriptions[0];
+    const defaultPlan = activePlans[0] || {
+      id: 1,
+      name: 'Gig Worker Essential Income Shield',
+      monthlyPremium: 299,
+    };
+
+    setPaymentPlan({
+      id: activeSub?.policyId || defaultPlan.id,
+      name: activeSub?.policyName || defaultPlan.name,
+      monthlyPremium: activeSub?.monthlyPremium || defaultPlan.monthlyPremium,
+    });
+    setIsRazorpayModalOpen(true);
+  };
+
+  const handlePaymentSuccess = (result) => {
+    setIsRazorpayModalOpen(false);
+    showToast(`Payment of ₹${result.amount} captured & recorded in financial ledger!`, 'success');
+    fetchUserData();
+  };
+
   const handleDownloadInvoice = (payment) => {
     showToast(`Downloading tax receipt for Transaction ${payment.transactionId || payment.id}...`, 'info');
   };
@@ -66,7 +110,8 @@ export const UserBillingPage = () => {
     .filter((p) => p.status === 'SUCCESS' || p.status === 'Paid')
     .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
-  const activeSub = subscriptions.find((s) => s.status === 'ACTIVE') || subscriptions[0];
+  const activeSub = subscriptions.find((s) => (s.status || '').toUpperCase() === 'ACTIVE') || subscriptions[0];
+  const activeSubsCount = subscriptions.filter((s) => (s.status || '').toUpperCase() === 'ACTIVE').length;
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -82,7 +127,7 @@ export const UserBillingPage = () => {
             </h1>
           </div>
           <p className="text-xs text-slate-500">
-            Review monthly premium debits, tax-deductible invoices, and immutable financial ledger entries.
+            Review live monthly premium debits, tax-deductible invoices, and immutable financial ledger entries.
           </p>
         </div>
 
@@ -94,9 +139,14 @@ export const UserBillingPage = () => {
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
-          <div className="px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
-            <span>Razorpay AutoPay Active</span>
-          </div>
+          
+          <button
+            onClick={handleOpenPayment}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-md shadow-indigo-600/20 transition"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Pay Premium Now</span>
+          </button>
         </div>
       </div>
 
@@ -106,7 +156,7 @@ export const UserBillingPage = () => {
           <span className="text-[10px] text-slate-400 font-bold uppercase">
             Total Premiums Paid
           </span>
-          <p className="text-2xl font-black text-slate-900">{formatCurrency(totalPaid > 0 ? totalPaid : 598)}</p>
+          <p className="text-2xl font-black text-slate-900">{formatCurrency(totalPaid)}</p>
           <p className="text-[11px] text-slate-500">Captured in financial escrow ledger</p>
         </div>
 
@@ -115,7 +165,7 @@ export const UserBillingPage = () => {
             Active Subscriptions
           </span>
           <p className="text-2xl font-black text-slate-900">
-            {subscriptions.filter((s) => s.status === 'ACTIVE').length || 1}
+            {activeSubsCount}
           </p>
           <p className="text-[11px] text-slate-500">Monthly renewal enabled</p>
         </div>
@@ -125,7 +175,11 @@ export const UserBillingPage = () => {
             Next Scheduled Debit
           </span>
           <p className="text-2xl font-black text-indigo-600">
-            {activeSub?.nextBillingDate ? formatDate(activeSub.nextBillingDate) : '07 Dec 2026'}
+            {activeSub?.nextBillingDate
+              ? formatDate(activeSub.nextBillingDate)
+              : subscriptions.length > 0
+              ? 'Active Coverage'
+              : 'No Active Subscription'}
           </p>
           <p className="text-[11px] text-slate-500">Coverage continuity confirmed</p>
         </div>
@@ -222,7 +276,16 @@ export const UserBillingPage = () => {
                 ) : (
                   <tr>
                     <td colSpan="7" className="py-12 text-center text-slate-400">
-                      No payment transaction records found yet.
+                      <div className="space-y-3">
+                        <p>No payment transaction records found yet.</p>
+                        <button
+                          onClick={handleOpenPayment}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-xl font-bold text-xs transition"
+                        >
+                          <PlusCircle className="w-3.5 h-3.5" />
+                          <span>Make First Premium Payment</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 )}
@@ -236,7 +299,7 @@ export const UserBillingPage = () => {
           <div className="p-4 border-b border-slate-100 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900">Personal Financial Ledger</h2>
             <span className="text-xs text-indigo-600 font-semibold bg-indigo-50 px-2.5 py-0.5 rounded-full">
-              Double-Entry Verified
+              Double-Entry Verified (:8082)
             </span>
           </div>
 
@@ -288,7 +351,7 @@ export const UserBillingPage = () => {
                 ) : (
                   <tr>
                     <td colSpan="7" className="py-12 text-center text-slate-400">
-                      No personal financial ledger records recorded yet.
+                      No personal financial ledger records recorded yet. Every successful premium payment creates an immutable entry.
                     </td>
                   </tr>
                 )}
@@ -296,6 +359,17 @@ export const UserBillingPage = () => {
             </table>
           </div>
         </div>
+      )}
+
+      {/* Razorpay Modal for Dynamic Checkout */}
+      {isRazorpayModalOpen && paymentPlan && (
+        <RazorpayCheckoutModal
+          isOpen={isRazorpayModalOpen}
+          onClose={() => setIsRazorpayModalOpen(false)}
+          onSuccess={handlePaymentSuccess}
+          plan={paymentPlan}
+          user={user}
+        />
       )}
     </div>
   );

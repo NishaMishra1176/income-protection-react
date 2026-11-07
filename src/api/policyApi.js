@@ -145,13 +145,16 @@ export const policyApi = {
   },
 
   /**
-   * Subscribe authenticated user to an active insurance policy
+   * Subscribe authenticated user to an active insurance policy (Dynamic)
    * POST /api/v1/user-policies/subscribe/{policyId}
    */
   subscribeToPolicy: async (policyId, nomineeData = {}) => {
     const payload = {
       nomineeName: nomineeData.nomineeName || null,
       nomineeRelationship: nomineeData.nomineeRelationship || null,
+      coverageDurationMonths: nomineeData.coverageDurationMonths ? Number(nomineeData.coverageDurationMonths) : undefined,
+      customMonthlyIncome: nomineeData.customMonthlyIncome ? Number(nomineeData.customMonthlyIncome) : undefined,
+      paymentReference: nomineeData.paymentReference || undefined,
     };
     const response = await axiosClient.post(`/api/v1/user-policies/subscribe/${policyId}`, payload);
     return response.data?.data || response.data;
@@ -177,8 +180,12 @@ export const policyApi = {
       const payload = response.data?.data || response.data;
       return { data: Array.isArray(payload) ? payload : [], isMock: false };
     } catch (err) {
-      console.warn('getMySubscriptions fallback to mock policies:', err.message);
-      return { data: MOCK_POLICIES, isMock: true, error: err.message };
+      console.warn('getMySubscriptions notice:', err.message);
+      const token = localStorage.getItem('token');
+      if (token && token.startsWith('DEMO_JWT_')) {
+        return { data: MOCK_POLICIES, isMock: true, error: err.message };
+      }
+      return { data: [], isMock: false, error: err.message };
     }
   },
 
@@ -299,26 +306,46 @@ export const policyApi = {
   // ==========================================
 
   /**
-   * Calculate premium estimate using formula or backend calculator
+   * Calculate premium estimate using live Billing Microservice (:8082) or fallback formula
+   * POST /api/v1/billing/premium/calculate
    */
-  calculatePremium: async ({ monthlySalary, riskCategory, coverageMonths, replacementRatio }) => {
+  calculatePremium: async ({ monthlySalary, riskCategory, coverageMonths, replacementRatio, planId = 1, employmentType = 'SALARIED' }) => {
     try {
-      const response = await axiosClient.post('/api/v1/policies/calculate-premium', {
-        monthlySalary,
-        riskCategory,
-        coverageMonths,
-        replacementRatio,
+      const response = await axiosClient.post('/api/v1/billing/premium/calculate', {
+        planId: Number(planId) || 1,
+        monthlyIncome: Math.max(1000, Number(monthlySalary) || 50000),
+        tenureMonths: Number(coverageMonths) || 3,
+        employmentType: employmentType || 'SALARIED',
       });
-      return { data: response.data, isMock: false };
-    } catch {
-      const calculated = calculateEstimatedPremium(
-        monthlySalary,
-        riskCategory,
-        coverageMonths,
-        replacementRatio
-      );
-      return { data: calculated, isMock: true };
+      const data = response.data?.data || response.data;
+      if (data && (data.finalPremium !== undefined || data.adjustedMonthlyPremium !== undefined)) {
+        const monthlyBenefit = Number(data.coverageAmount || Math.round(Number(monthlySalary) * (replacementRatio || 0.65)));
+        const totalCoverage = Number(data.coverageAmount ? data.coverageAmount * (Number(coverageMonths) || 3) : monthlyBenefit * (Number(coverageMonths) || 3));
+
+        return {
+          data: {
+            ...data,
+            monthlySalary: Number(monthlySalary),
+            monthlyBenefit,
+            coverageMonths: Number(coverageMonths) || 3,
+            totalCoverage,
+            estimatedMonthlyPremium: Number(data.adjustedMonthlyPremium || data.basePremium || Math.round(data.finalPremium / (Number(coverageMonths) || 1))),
+            explanation: data.calculationSummary || `Actuarial Calculation: ${data.planName} adjusted for ${data.incomeBracket || 'income tier'}. Final total premium: ₹${data.finalPremium}.`,
+          },
+          isMock: false,
+        };
+      }
+    } catch (err) {
+      console.warn('Live premium calculator notice (using fallback):', err.message);
     }
+
+    const calculated = calculateEstimatedPremium(
+      monthlySalary,
+      riskCategory,
+      coverageMonths,
+      replacementRatio
+    );
+    return { data: calculated, isMock: true };
   },
 };
 
