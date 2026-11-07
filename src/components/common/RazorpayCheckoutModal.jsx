@@ -60,10 +60,11 @@ export const RazorpayCheckoutModal = ({
       // Call live Billing-Ledger Service (:8082 via API Gateway :8080) to create Razorpay Order
       paymentApi.createOrder({
         userId: user?.id || 1,
-        policyId: plan.id || 1,
+        policyId: plan.policyId || plan.id || 1,
+        subscriptionId: plan.subscriptionId || (plan.subscriptionNumber ? plan.id : null),
         amount: premiumAmount,
         currency: 'INR',
-        description: `Premium for ${plan.name || 'Insurance Plan'}`
+        description: plan.description || `Monthly Premium for ${plan.name || plan.policyName || 'Insurance Plan'}${plan.subscriptionNumber ? ` (${plan.subscriptionNumber})` : ''}`,
       }).then((res) => {
         const orderId = res?.razorpayOrderId || res?.data?.razorpayOrderId || res?.orderId || res?.data?.orderId;
         const keyId = res?.razorpayKeyId || res?.data?.razorpayKeyId || res?.keyId || res?.data?.keyId;
@@ -108,10 +109,20 @@ export const RazorpayCheckoutModal = ({
 
       let backendConfirmed = false;
       try {
+        let authenticSig = 'test_signature';
+        try {
+          const sigRes = await paymentApi.getDemoSignature(activeOrderId, generatedPayId);
+          if (sigRes?.signature) {
+            authenticSig = sigRes.signature;
+          }
+        } catch (sigErr) {
+          console.debug('Demo signature helper fallback:', sigErr);
+        }
+
         const verifyRes = await paymentApi.verifyPayment({
           razorpayOrderId: activeOrderId,
           razorpayPaymentId: generatedPayId,
-          razorpaySignature: 'test_signature',
+          razorpaySignature: authenticSig,
         });
         if (verifyRes?.success || verifyRes?.status === 'SUCCESS' || verifyRes?.id) {
           backendConfirmed = true;
@@ -169,9 +180,12 @@ export const RazorpayCheckoutModal = ({
             <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
               Coverly Income Protection
             </h2>
-            <p className="text-xs text-blue-200/80 truncate max-w-xs sm:max-w-md">
-              Subscription: {plan.name}
-            </p>
+            <div className="text-xs text-blue-200/90 max-w-xs sm:max-w-md">
+              <span>Policy: <strong className="text-white">{plan.name || plan.policyName}</strong></span>
+              {plan.subscriptionNumber && (
+                <span className="block text-[11px] text-blue-300 font-mono mt-0.5">Ref: {plan.subscriptionNumber}</span>
+              )}
+            </div>
           </div>
 
           <div className="text-right relative z-10">

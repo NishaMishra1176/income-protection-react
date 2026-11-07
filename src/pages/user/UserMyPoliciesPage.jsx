@@ -11,6 +11,7 @@ import {
   RefreshCw,
   PlusCircle,
   Info,
+  CreditCard,
 } from 'lucide-react';
 import policyApi from '../../api/policyApi';
 import { formatCurrency, formatDate } from '../../utils/formatters';
@@ -189,6 +190,15 @@ export const UserMyPoliciesPage = () => {
                   </div>
 
                   <div className="flex items-center gap-2">
+                    {isActive && (
+                      <Link
+                        to="/user/billing"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-xs transition"
+                      >
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>Pay Premium ({formatCurrency(sub.monthlyPremium)})</span>
+                      </Link>
+                    )}
                     <button
                       onClick={() => handleDownloadCertificate(sub)}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold text-xs hover:bg-slate-50 transition"
