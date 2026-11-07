@@ -44,9 +44,21 @@ export const UserBillingPage = () => {
 
   const { showToast } = useNotification();
 
+  // Helper to calculate next recurring monthly due date from start date
+  const calculateNextMonthlyDue = (startDate) => {
+    if (!startDate) return null;
+    const start = new Date(startDate);
+    const now = new Date();
+    let next = new Date(start);
+    while (next <= now) {
+      next.setMonth(next.getMonth() + 1);
+    }
+    return next.toISOString().split('T')[0];
+  };
+
   const fetchUserData = async () => {
     setLoading(true);
-    const userId = user?.id || 1;
+    const userId = user?.id || user?.userId || 27;
     try {
       const [paymentsRes, ledgerRes, userSubsRes, billingSubsRes, plansRes] = await Promise.allSettled([
         billingApi.getUserPayments(userId),
@@ -72,28 +84,34 @@ export const UserBillingPage = () => {
         const key = s.subscriptionNumber || `SUB-${s.id}-${s.policyId}`;
         if (!seen.has(key)) {
           seen.add(key);
+          const computedNextDue = s.nextBillingDate || calculateNextMonthlyDue(s.startDate) || s.endDate;
           allSubs.push({
             ...s,
             id: s.id,
             policyId: s.policyId,
             policyName: s.policyName || s.planName || `Income Protection Policy #${s.policyId}`,
             subscriptionNumber: s.subscriptionNumber || `SUB-${s.id}`,
-            monthlyPremium: Number(s.monthlyPremium || s.premiumAmount || 150),
+            monthlyPremium: Number(s.monthlyPremium || s.premiumAmount || 299),
             coverageAmount: Number(s.coverageAmount || s.monthlyIncomeBenefit || 15000),
             billingCycle: s.billingCycle || 'MONTHLY',
             startDate: s.startDate,
-            nextBillingDate: s.nextBillingDate || s.endDate,
+            nextBillingDate: computedNextDue,
             status: (s.status || 'ACTIVE').toUpperCase(),
             autoRenew: s.autoRenew !== false,
           });
         }
       };
 
-      if (billingSubsRes.status === 'fulfilled' && Array.isArray(billingSubsRes.value?.data)) {
-        billingSubsRes.value.data.forEach(addSub);
-      }
+      // Real user policy subscriptions MUST come first!
       if (userSubsRes.status === 'fulfilled' && Array.isArray(userSubsRes.value?.data)) {
         userSubsRes.value.data.forEach(addSub);
+      }
+      if (billingSubsRes.status === 'fulfilled' && Array.isArray(billingSubsRes.value?.data)) {
+        billingSubsRes.value.data.forEach((s) => {
+          if (!userId || s.userId === userId || s.userId === Number(userId)) {
+            addSub(s);
+          }
+        });
       }
       setSubscriptions(allSubs);
 
@@ -343,6 +361,74 @@ export const UserBillingPage = () => {
               <span>Subscribe to Another Policy</span>
             </Link>
           </div>
+
+          {/* Quick-Pay Cards for Each Purchased Policy */}
+          {subscriptions.length > 0 && (
+            <div className="p-5 bg-slate-50/60 border-b border-slate-100">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-3">
+                Quick-Pay Monthly Premiums by Purchased Policy
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {subscriptions.map((sub) => {
+                  const isCancelled = sub.status === 'CANCELLED';
+                  const dueInfo = getDueStatusInfo(sub.nextBillingDate, sub.status);
+
+                  return (
+                    <div
+                      key={`card-${sub.id || sub.subscriptionNumber}`}
+                      className="bg-white p-4 rounded-2xl border border-slate-200/90 hover:border-indigo-300 hover:shadow-sm transition space-y-3 flex flex-col justify-between"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">
+                            Purchased Policy
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${dueInfo.color}`}>
+                            {dueInfo.label}
+                          </span>
+                        </div>
+                        <h3 className="font-extrabold text-slate-900 text-xs line-clamp-1">
+                          {sub.policyName}
+                        </h3>
+                        <p className="text-[10px] font-mono text-slate-400">
+                          Ref: {sub.subscriptionNumber}
+                        </p>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-100 flex items-baseline justify-between">
+                        <div>
+                          <span className="text-[10px] text-slate-400 block">Monthly Premium Due</span>
+                          <span className="text-base font-black text-slate-900">
+                            {formatCurrency(sub.monthlyPremium)}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-[10px] text-slate-400 block">Guaranteed Benefit</span>
+                          <span className="text-xs font-bold text-emerald-600">
+                            {formatCurrency(sub.coverageAmount)}/mo
+                          </span>
+                        </div>
+                      </div>
+
+                      {!isCancelled ? (
+                        <button
+                          onClick={() => handlePaySubscription(sub)}
+                          className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs shadow-xs hover:shadow-indigo-600/20 transition cursor-pointer"
+                        >
+                          <CreditCard className="w-3.5 h-3.5" />
+                          <span>Pay {formatCurrency(sub.monthlyPremium)} Premium</span>
+                        </button>
+                      ) : (
+                        <span className="text-center text-[11px] text-slate-400 italic py-1 block">
+                          Subscription Cancelled
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -639,6 +725,7 @@ export const UserBillingPage = () => {
           onClose={() => setIsRazorpayModalOpen(false)}
           onSuccess={handlePaymentSuccess}
           plan={paymentPlan}
+          purchasedPolicies={subscriptions}
           user={user}
         />
       )}

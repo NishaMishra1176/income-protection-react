@@ -23,8 +23,10 @@ export const RazorpayCheckoutModal = ({
   onClose,
   onSuccess,
   plan,
+  purchasedPolicies = [],
   user,
 }) => {
+  const [activePlan, setActivePlan] = useState(plan);
   const [method, setMethod] = useState('upi'); // 'upi', 'card', 'netbanking'
   const [upiOption, setUpiOption] = useState('qr'); // 'qr' or 'id'
   const [upiId, setUpiId] = useState(`${user?.username || 'member'}@okhdfcbank`);
@@ -48,23 +50,27 @@ export const RazorpayCheckoutModal = ({
   const [isOrderInitializing, setIsOrderInitializing] = useState(false);
 
   useEffect(() => {
+    setActivePlan(plan);
+  }, [plan]);
+
+  useEffect(() => {
     let isMounted = true;
-    if (isOpen && plan) {
+    if (isOpen && activePlan) {
       setFlowState('input');
       setProcessingStatus('');
       setPaymentResult(null);
       setIsOrderInitializing(true);
 
-      const premiumAmount = Number(plan.monthlyPremium) || 299;
+      const premiumAmount = Number(activePlan.monthlyPremium) || 299;
 
       // Call live Billing-Ledger Service (:8082 via API Gateway :8080) to create Razorpay Order
       paymentApi.createOrder({
-        userId: user?.id || 1,
-        policyId: plan.policyId || plan.id || 1,
-        subscriptionId: plan.subscriptionId || (plan.subscriptionNumber ? plan.id : null),
+        userId: user?.id || user?.userId || 27,
+        policyId: activePlan.policyId || activePlan.id || 1,
+        subscriptionId: activePlan.subscriptionId || (activePlan.subscriptionNumber ? activePlan.id : null),
         amount: premiumAmount,
         currency: 'INR',
-        description: plan.description || `Monthly Premium for ${plan.name || plan.policyName || 'Insurance Plan'}${plan.subscriptionNumber ? ` (${plan.subscriptionNumber})` : ''}`,
+        description: activePlan.description || `Monthly Premium for ${activePlan.name || activePlan.policyName || 'Insurance Plan'}${activePlan.subscriptionNumber ? ` (${activePlan.subscriptionNumber})` : ''}`,
       }).then((res) => {
         const orderId = res?.razorpayOrderId || res?.data?.razorpayOrderId || res?.orderId || res?.data?.orderId;
         const keyId = res?.razorpayKeyId || res?.data?.razorpayKeyId || res?.keyId || res?.data?.keyId;
@@ -84,11 +90,11 @@ export const RazorpayCheckoutModal = ({
       });
     }
     return () => { isMounted = false; };
-  }, [isOpen, plan, user]);
+  }, [isOpen, activePlan, user]);
 
-  if (!isOpen || !plan) return null;
+  if (!isOpen || !activePlan) return null;
 
-  const amount = Number(plan.monthlyPremium) || 299;
+  const amount = Number(activePlan.monthlyPremium) || 299;
 
   const handleSimulatePayment = () => {
     setFlowState('processing');
@@ -175,15 +181,20 @@ export const RazorpayCheckoutModal = ({
                 <ShieldCheck className="w-3 h-3 text-blue-400" />
                 <span>Razorpay Secure</span>
               </div>
-              <span className="text-[10px] text-slate-300 font-mono">TEST MODE</span>
+              <span className="text-[10px] text-emerald-400 font-bold bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-500/30 uppercase tracking-wider">
+                Monthly Premium
+              </span>
             </div>
             <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
-              Coverly Income Protection
+              {activePlan.name || activePlan.policyName}
             </h2>
             <div className="text-xs text-blue-200/90 max-w-xs sm:max-w-md">
-              <span>Policy: <strong className="text-white">{plan.name || plan.policyName}</strong></span>
-              {plan.subscriptionNumber && (
-                <span className="block text-[11px] text-blue-300 font-mono mt-0.5">Ref: {plan.subscriptionNumber}</span>
+              {activePlan.subscriptionNumber ? (
+                <span className="font-mono text-[11px] text-blue-200 block">
+                  Purchased Subscription Ref: <strong className="text-white font-bold">{activePlan.subscriptionNumber}</strong>
+                </span>
+              ) : (
+                <span>Recurring Income Loss Protection</span>
               )}
             </div>
           </div>
@@ -206,6 +217,38 @@ export const RazorpayCheckoutModal = ({
             )}
           </div>
         </div>
+
+        {/* Policy Switcher if multiple purchased options available */}
+        {purchasedPolicies && purchasedPolicies.length > 1 && flowState === 'input' && (
+          <div className="bg-slate-900 px-5 py-2.5 border-b border-indigo-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <span className="text-[11px] text-indigo-300 font-semibold">Select Purchased Option:</span>
+            <select
+              value={activePlan.subscriptionNumber || activePlan.id}
+              onChange={(e) => {
+                const sel = purchasedPolicies.find((p) => (p.subscriptionNumber || String(p.id)) === e.target.value);
+                if (sel) {
+                  setActivePlan({
+                    id: sel.policyId || sel.id,
+                    policyId: sel.policyId,
+                    subscriptionId: sel.id,
+                    subscriptionNumber: sel.subscriptionNumber,
+                    name: sel.policyName || sel.name,
+                    policyName: sel.policyName || sel.name,
+                    monthlyPremium: sel.monthlyPremium || 299,
+                    description: `Monthly Premium for ${sel.policyName || sel.name} (${sel.subscriptionNumber})`,
+                  });
+                }
+              }}
+              className="bg-slate-800 text-white rounded-lg px-2.5 py-1 text-xs border border-slate-700 focus:outline-none"
+            >
+              {purchasedPolicies.map((p) => (
+                <option key={p.subscriptionNumber || p.id} value={p.subscriptionNumber || String(p.id)}>
+                  {p.policyName || p.name} ({p.subscriptionNumber}) • ₹{p.monthlyPremium}/mo
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Content based on Flow State */}
         {flowState === 'processing' && (
@@ -236,7 +279,7 @@ export const RazorpayCheckoutModal = ({
                 Payment Successful!
               </h3>
               <p className="text-xs text-slate-500">
-                Your monthly premium of <span className="font-bold text-slate-900">{formatCurrency(amount)}</span> has been captured.
+                Your monthly premium of <span className="font-bold text-slate-900">{formatCurrency(amount)}</span> for <strong className="text-indigo-600">{activePlan.name || activePlan.policyName}</strong> has been verified and captured.
               </p>
             </div>
 

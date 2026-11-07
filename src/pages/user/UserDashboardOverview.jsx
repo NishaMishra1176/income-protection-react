@@ -15,49 +15,75 @@ import {
   PlusCircle,
   FilePlus,
   Calculator,
+  CreditCard,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
 import policyApi from '../../api/policyApi';
 import claimsApi from '../../api/claimsApi';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import MetricCard from '../../components/common/MetricCard';
+import RazorpayCheckoutModal from '../../components/common/RazorpayCheckoutModal';
 
 export const UserDashboardOverview = () => {
   const { user } = useAuth();
+  const { showToast } = useNotification();
   const [activePolicies, setActivePolicies] = useState([]);
   const [availablePlans, setAvailablePlans] = useState([]);
   const [myClaims, setMyClaims] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [payingSub, setPayingSub] = useState(null);
+
+  const fetchUserData = async () => {
+    setLoading(true);
+    try {
+      const [myPoliciesRes, activePlansRes, myClaimsRes] = await Promise.allSettled([
+        policyApi.getMySubscriptions(),
+        policyApi.getActivePolicies(),
+        claimsApi.getMyClaims(null, user?.id || user?.userId),
+      ]);
+
+      if (myPoliciesRes.status === 'fulfilled') {
+        setActivePolicies(myPoliciesRes.value?.data || []);
+      }
+      if (activePlansRes.status === 'fulfilled') {
+        setAvailablePlans(activePlansRes.value?.data || []);
+      }
+      if (myClaimsRes.status === 'fulfilled') {
+        setMyClaims(myClaimsRes.value?.data || []);
+      }
+    } catch (err) {
+      console.error('Failed to load user overview', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchUserData = async () => {
-      setLoading(true);
-      try {
-        const [myPoliciesRes, activePlansRes, myClaimsRes] = await Promise.allSettled([
-          policyApi.getMySubscriptions(),
-          policyApi.getActivePolicies(),
-          claimsApi.getMyClaims(null, user?.id),
-        ]);
-
-        if (myPoliciesRes.status === 'fulfilled') {
-          setActivePolicies(myPoliciesRes.value?.data || []);
-        }
-        if (activePlansRes.status === 'fulfilled') {
-          setAvailablePlans(activePlansRes.value?.data || []);
-        }
-        if (myClaimsRes.status === 'fulfilled') {
-          setMyClaims(myClaimsRes.value?.data || []);
-        }
-      } catch (err) {
-        console.error('Failed to load user overview', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchUserData();
   }, [user]);
+
+  const handlePayMonthlyPremium = (sub) => {
+    setPayingSub({
+      id: sub.policyId || sub.id,
+      policyId: sub.policyId,
+      subscriptionId: sub.id,
+      subscriptionNumber: sub.subscriptionNumber,
+      name: sub.policyName || `Policy #${sub.policyId}`,
+      policyName: sub.policyName,
+      monthlyPremium: sub.monthlyPremium || 299,
+      description: `Monthly Premium for ${sub.policyName || 'Policy'} (${sub.subscriptionNumber || 'Active'})`,
+    });
+    setIsPaymentModalOpen(true);
+  };
+
+  const handlePaymentSuccess = (result) => {
+    setIsPaymentModalOpen(false);
+    showToast(`Monthly premium payment of ₹${result.amount} for ${payingSub?.name} captured successfully!`, 'success');
+    fetchUserData();
+  };
 
   const totalMonthlyBenefit = activePolicies.reduce(
     (sum, p) => sum + (Number(p.monthlyIncomeBenefit) || 0),
@@ -186,27 +212,43 @@ export const UserDashboardOverview = () => {
               activePolicies.map((policy) => (
                 <div
                   key={policy.id || policy.subscriptionNumber}
-                  className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                  className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 hover:border-indigo-200 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
                 >
-                  <div className="space-y-1">
-                    <span className="font-bold text-slate-900 text-sm block">
-                      {policy.policyName || `Policy #${policy.policyId}`}
-                    </span>
+                  <div className="space-y-1.5 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-slate-900 text-sm">
+                        {policy.policyName || `Policy #${policy.policyId}`}
+                      </span>
+                      <span className="inline-block text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+                        {policy.status || 'ACTIVE'}
+                      </span>
+                    </div>
                     <p className="text-[11px] text-slate-500 font-mono">
                       Ref: {policy.subscriptionNumber || `SUB-${policy.id}`}
                     </p>
+                    <div className="flex items-center gap-3 text-[11px] text-slate-600 flex-wrap">
+                      <span>Benefit: <strong className="text-slate-800">{formatCurrency(policy.monthlyIncomeBenefit)}/mo</strong></span>
+                      <span>•</span>
+                      <span>Monthly Premium: <strong className="text-indigo-700 font-bold">{formatCurrency(policy.monthlyPremium || 299)}/mo</strong></span>
+                    </div>
                     <p className="text-[10px] text-slate-400">
                       Duration: {policy.coverageDurationMonths || 3} Months ({formatDate(policy.startDate)} to {formatDate(policy.endDate)})
                     </p>
                   </div>
-                  <div className="sm:text-right shrink-0 space-y-1">
-                    <p className="font-extrabold text-slate-900 text-sm">
-                      {formatCurrency(policy.monthlyIncomeBenefit)}
-                      <span className="text-[10px] text-slate-400 font-normal">/mo benefit</span>
-                    </p>
-                    <span className="inline-block text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                      {policy.status || 'ACTIVE'}
-                    </span>
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/60">
+                    <button
+                      onClick={() => handlePayMonthlyPremium(policy)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>Pay Premium ({formatCurrency(policy.monthlyPremium || 299)})</span>
+                    </button>
+                    <Link
+                      to="/user/billing"
+                      className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800"
+                    >
+                      Billing Portal &rarr;
+                    </Link>
                   </div>
                 </div>
               ))
@@ -284,6 +326,15 @@ export const UserDashboardOverview = () => {
           </div>
         </div>
       </div>
+
+      {/* Razorpay Premium Payment Modal */}
+      <RazorpayCheckoutModal
+        isOpen={isPaymentModalOpen}
+        onClose={() => setIsPaymentModalOpen(false)}
+        plan={payingSub}
+        purchasedPolicies={activePolicies}
+        onSuccess={handlePaymentSuccess}
+      />
     </div>
   );
 };

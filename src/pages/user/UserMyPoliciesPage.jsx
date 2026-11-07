@@ -14,14 +14,21 @@ import {
   CreditCard,
 } from 'lucide-react';
 import policyApi from '../../api/policyApi';
+import { useAuth } from '../../context/AuthContext';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { useNotification } from '../../context/NotificationContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+import RazorpayCheckoutModal from '../../components/common/RazorpayCheckoutModal';
 
 export const UserMyPoliciesPage = () => {
+  const { user } = useAuth();
   const [subscriptions, setSubscriptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState(null);
+
+  // Monthly Premium Payment Modal State
+  const [payingSub, setPayingSub] = useState(null);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
   const { showToast } = useNotification();
 
@@ -40,7 +47,27 @@ export const UserMyPoliciesPage = () => {
 
   useEffect(() => {
     fetchMyPolicies();
-  }, []);
+  }, [user]);
+
+  const handlePayMonthlyPremium = (sub) => {
+    setPayingSub({
+      id: sub.policyId || sub.id,
+      policyId: sub.policyId,
+      subscriptionId: sub.id,
+      subscriptionNumber: sub.subscriptionNumber,
+      name: sub.policyName,
+      policyName: sub.policyName,
+      monthlyPremium: sub.monthlyPremium || 299,
+      description: `Monthly Premium for ${sub.policyName} (${sub.subscriptionNumber})`,
+    });
+    setIsPaymentModalOpen(true);
+  };
+
+  const handlePaymentSuccess = (result) => {
+    setIsPaymentModalOpen(false);
+    showToast(`Monthly premium payment of ₹${result.amount} for ${payingSub?.name} captured successfully!`, 'success');
+    fetchMyPolicies();
+  };
 
   const handleCancelSubscription = async (sub) => {
     if (!window.confirm(`Are you sure you want to cancel your subscription to "${sub.policyName || sub.subscriptionNumber}"?`)) {
@@ -191,13 +218,13 @@ export const UserMyPoliciesPage = () => {
 
                   <div className="flex items-center gap-2">
                     {isActive && (
-                      <Link
-                        to="/user/billing"
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-xs transition"
+                      <button
+                        onClick={() => handlePayMonthlyPremium(sub)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs shadow-xs transition cursor-pointer"
                       >
                         <CreditCard className="w-3.5 h-3.5" />
-                        <span>Pay Premium ({formatCurrency(sub.monthlyPremium)})</span>
-                      </Link>
+                        <span>Pay Monthly Premium ({formatCurrency(sub.monthlyPremium)})</span>
+                      </button>
                     )}
                     <button
                       onClick={() => handleDownloadCertificate(sub)}
@@ -239,6 +266,18 @@ export const UserMyPoliciesPage = () => {
             </Link>
           </div>
         </div>
+      )}
+
+      {/* Direct Razorpay Checkout Modal for Purchased Subscriptions */}
+      {isPaymentModalOpen && payingSub && (
+        <RazorpayCheckoutModal
+          isOpen={isPaymentModalOpen}
+          onClose={() => setIsPaymentModalOpen(false)}
+          onSuccess={handlePaymentSuccess}
+          plan={payingSub}
+          purchasedPolicies={subscriptions}
+          user={user}
+        />
       )}
     </div>
   );
