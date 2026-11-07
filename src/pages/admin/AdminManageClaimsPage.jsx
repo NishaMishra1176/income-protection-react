@@ -126,7 +126,7 @@ export const AdminManageClaimsPage = () => {
     setIsActionSubmitting(true);
     try {
       const remarks = actionRemarks.trim() || 'Claim verified and approved for benefit disbursement.';
-      await claimsApi.approveClaim(selectedClaim.id, remarks);
+      await claimsApi.approveClaim(selectedClaim.id, remarks, selectedClaim.claimAmount);
       showToast(`Claim #${selectedClaim.claimNumber || selectedClaim.id} approved successfully!`, 'success');
       const refreshed = await claimsApi.getClaimById(selectedClaim.id);
       setSelectedClaim(refreshed.data || refreshed);

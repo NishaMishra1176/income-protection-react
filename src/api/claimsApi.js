@@ -171,8 +171,13 @@ export const claimsApi = {
    * Approve an insurance claim (Admin)
    * PUT /api/v1/claims/{id}/approve
    */
-  approveClaim: async (claimId, remarks = 'Claim verified and approved for benefit disbursement.') => {
-    const response = await axiosClient.put(`/api/v1/claims/${claimId}/approve`, { remarks });
+  approveClaim: async (claimId, remarks = 'Claim verified and approved for benefit disbursement.', approvedAmount = null) => {
+    const payload = {
+      remarks,
+      adminRemarks: remarks,
+      approvedAmount,
+    };
+    const response = await axiosClient.put(`/api/v1/claims/${claimId}/approve`, payload);
     return response.data?.data || response.data;
   },
 
@@ -181,7 +186,12 @@ export const claimsApi = {
    * PUT /api/v1/claims/{id}/reject
    */
   rejectClaim: async (claimId, remarks = 'Claim does not satisfy policy criteria.') => {
-    const response = await axiosClient.put(`/api/v1/claims/${claimId}/reject`, { remarks });
+    const payload = {
+      remarks,
+      adminRemarks: remarks,
+      rejectionReason: remarks,
+    };
+    const response = await axiosClient.put(`/api/v1/claims/${claimId}/reject`, payload);
     return response.data?.data || response.data;
   },
 
@@ -190,7 +200,12 @@ export const claimsApi = {
    * PUT /api/v1/claims/{id}/request-documents
    */
   requestAdditionalDocuments: async (claimId, remarks) => {
-    const response = await axiosClient.put(`/api/v1/claims/${claimId}/request-documents`, { remarks });
+    const payload = {
+      remarks,
+      adminRemarks: remarks,
+      requestedDocuments: remarks,
+    };
+    const response = await axiosClient.put(`/api/v1/claims/${claimId}/request-documents`, payload);
     return response.data?.data || response.data;
   },
 
@@ -199,10 +214,12 @@ export const claimsApi = {
    * PUT /api/v1/claims/{id}/status
    */
   updateClaimStatus: async (claimId, status, remarks = '') => {
-    const response = await axiosClient.put(`/api/v1/claims/${claimId}/status`, {
+    const payload = {
       status,
       remarks,
-    });
+      adminRemarks: remarks,
+    };
+    const response = await axiosClient.put(`/api/v1/claims/${claimId}/status`, payload);
     return response.data?.data || response.data;
   },
 
