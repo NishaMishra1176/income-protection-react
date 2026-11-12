@@ -127,6 +127,14 @@ export const UserBillingPage = () => {
 
   useEffect(() => {
     fetchUserData();
+
+    const handleStorageChange = () => {
+      fetchUserData();
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
   }, [user]);
 
   // Open Razorpay payment specifically for a chosen purchased subscription

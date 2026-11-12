@@ -14,6 +14,10 @@ import {
   AlertCircle,
   FileText,
   UserCheck,
+  Table as TableIcon,
+  Filter,
+  DollarSign,
+  XCircle,
 } from 'lucide-react';
 import userApi from '../../api/userApi';
 import policyApi from '../../api/policyApi';
@@ -25,7 +29,10 @@ export const AdminManageUsersPage = () => {
   const [users, setUsers] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('users'); // 'users' or 'subscriptions'
   const [searchQuery, setSearchQuery] = useState('');
+  const [subSearchQuery, setSubSearchQuery] = useState('');
+  const [subStatusFilter, setSubStatusFilter] = useState('ALL');
   const [selectedUser, setSelectedUser] = useState(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -56,6 +63,14 @@ export const AdminManageUsersPage = () => {
 
   useEffect(() => {
     fetchData();
+
+    const handleStorageChange = () => {
+      fetchData();
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
   }, []);
 
   const handleOpenDetails = (user) => {
@@ -87,6 +102,19 @@ export const AdminManageUsersPage = () => {
     }
   };
 
+  const handleCancelSubscriptionAdmin = async (sub) => {
+    if (!window.confirm(`Cancel subscription "${sub.subscriptionNumber || sub.id}" for user "${sub.username || 'member'}"?`)) {
+      return;
+    }
+    try {
+      await policyApi.cancelSubscription(sub.id);
+      showToast(`Subscription ${sub.subscriptionNumber || sub.id} cancelled successfully.`, 'info');
+      fetchData();
+    } catch (err) {
+      showToast(err.message || 'Failed to cancel subscription', 'error');
+    }
+  };
+
   const filteredUsers = users.filter((u) => {
     const q = searchQuery.toLowerCase();
     const fullName = `${u.firstName || ''} ${u.lastName || ''}`.toLowerCase();
@@ -96,6 +124,24 @@ export const AdminManageUsersPage = () => {
       fullName.includes(q) ||
       String(u.id).includes(q)
     );
+  });
+
+  const filteredSubscriptions = subscriptions.filter((sub) => {
+    const q = subSearchQuery.toLowerCase();
+    const matchesSearch =
+      !q ||
+      sub.policyName?.toLowerCase().includes(q) ||
+      sub.subscriptionNumber?.toLowerCase().includes(q) ||
+      sub.username?.toLowerCase().includes(q) ||
+      sub.nomineeName?.toLowerCase().includes(q) ||
+      String(sub.userId).includes(q);
+
+    const matchesStatus =
+      subStatusFilter === 'ALL' ||
+      (subStatusFilter === 'ACTIVE' && (sub.status === 'ACTIVE' || !sub.status)) ||
+      (subStatusFilter === 'CANCELLED' && sub.status === 'CANCELLED');
+
+    return matchesSearch && matchesStatus;
   });
 
   // User subscriptions count for a given user
@@ -115,11 +161,11 @@ export const AdminManageUsersPage = () => {
               <Users className="w-5 h-5" />
             </span>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-              Manage Registered Users
+              Manage Users & Subscriptions
             </h1>
           </div>
           <p className="text-xs text-slate-500">
-            View member profiles, inspected assigned security roles, and monitor policy subscriptions.
+            View member profiles, inspect assigned security roles, and monitor user policy subscriptions table in real-time.
           </p>
         </div>
 
@@ -128,153 +174,352 @@ export const AdminManageUsersPage = () => {
           className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition text-xs font-semibold self-start sm:self-auto"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh Users</span>
+          <span>Refresh Data</span>
         </button>
       </div>
 
-      {/* Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
-        <div className="relative w-full sm:w-96">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by username, email, full name, or user ID..."
-            className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition"
-          />
-        </div>
-        <span className="text-xs font-semibold text-slate-500 hidden sm:inline">
-          {filteredUsers.length} of {users.length} Users
-        </span>
+      {/* Navigation Tabs: Users Table vs User Policies Subscriptions Table */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => setActiveTab('users')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
+            activeTab === 'users'
+              ? 'bg-indigo-600 text-white shadow-xs'
+              : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>Registered Users Table ({users.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('subscriptions')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
+            activeTab === 'subscriptions'
+              ? 'bg-indigo-600 text-white shadow-xs'
+              : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4" />
+          <span>User Policy Subscriptions Table ({subscriptions.length})</span>
+        </button>
       </div>
 
-      {/* Users Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-        {loading ? (
-          <div className="py-20 flex justify-center">
-            <LoadingSpinner label="Fetching user records from microservice..." />
+      {activeTab === 'users' ? (
+        /* =========================================================================
+           TAB 1: REGISTERED USERS TABLE
+           ========================================================================= */
+        <div className="space-y-4">
+          {/* Search Bar */}
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+            <div className="relative w-full sm:w-96">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by username, email, full name, or user ID..."
+                className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition"
+              />
+            </div>
+            <span className="text-xs font-semibold text-slate-500 hidden sm:inline">
+              {filteredUsers.length} of {users.length} Users
+            </span>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
-                  <th className="py-3 px-4">User</th>
-                  <th className="py-3 px-4">Email Address</th>
-                  <th className="py-3 px-4">Phone</th>
-                  <th className="py-3 px-4">Assigned Roles</th>
-                  <th className="py-3 px-4">Subscriptions</th>
-                  <th className="py-3 px-4">Account Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredUsers.length > 0 ? (
-                  filteredUsers.map((u) => {
-                    const uSubs = getUserSubscriptions(u.username, u.id);
-                    const isAdmin = Array.isArray(u.roles) && u.roles.includes('ROLE_ADMIN');
 
-                    return (
-                      <tr key={u.id} className="hover:bg-slate-50/70 transition">
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">
-                              {u.firstName ? u.firstName[0] : u.username ? u.username[0].toUpperCase() : 'U'}
-                            </div>
-                            <div>
-                              <span className="font-bold text-slate-900 block">
-                                {u.firstName ? `${u.firstName} ${u.lastName || ''}` : u.username}
-                              </span>
-                              <span className="text-[10px] text-slate-400 font-mono">
-                                @{u.username} · ID: #{u.id}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4 text-slate-600 font-mono text-[11px]">
-                          {u.email}
-                        </td>
-                        <td className="py-3.5 px-4 text-slate-600">
-                          {u.phoneNumber || '—'}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <div className="flex flex-wrap gap-1">
-                            {Array.isArray(u.roles) ? (
-                              u.roles.map((r) => (
-                                <span
-                                  key={r}
-                                  className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                                    r === 'ROLE_ADMIN'
-                                      ? 'bg-indigo-100 text-indigo-700 border border-indigo-200'
-                                      : 'bg-slate-100 text-slate-700 border border-slate-200'
-                                  }`}
+          {/* Users Table */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+            {loading ? (
+              <div className="py-20 flex justify-center">
+                <LoadingSpinner label="Fetching user records from microservice..." />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
+                      <th className="py-3 px-4">User</th>
+                      <th className="py-3 px-4">Email Address</th>
+                      <th className="py-3 px-4">Phone</th>
+                      <th className="py-3 px-4">Assigned Roles</th>
+                      <th className="py-3 px-4">Policy Subscriptions</th>
+                      <th className="py-3 px-4">Account Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredUsers.length > 0 ? (
+                      filteredUsers.map((u) => {
+                        const uSubs = getUserSubscriptions(u.username, u.id);
+                        const isAdmin = Array.isArray(u.roles) && u.roles.includes('ROLE_ADMIN');
+
+                        return (
+                          <tr key={u.id} className="hover:bg-slate-50/70 transition">
+                            <td className="py-3.5 px-4">
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">
+                                  {u.firstName ? u.firstName[0] : u.username ? u.username[0].toUpperCase() : 'U'}
+                                </div>
+                                <div>
+                                  <span className="font-bold text-slate-900 block">
+                                    {u.firstName ? `${u.firstName} ${u.lastName || ''}` : u.username}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 font-mono">
+                                    @{u.username} · ID: #{u.id}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4 text-slate-600 font-mono text-[11px]">
+                              {u.email}
+                            </td>
+                            <td className="py-3.5 px-4 text-slate-600">
+                              {u.phoneNumber || '—'}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <div className="flex flex-wrap gap-1">
+                                {Array.isArray(u.roles) ? (
+                                  u.roles.map((r) => (
+                                    <span
+                                      key={r}
+                                      className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                        r === 'ROLE_ADMIN'
+                                          ? 'bg-indigo-100 text-indigo-700 border border-indigo-200'
+                                          : 'bg-slate-100 text-slate-700 border border-slate-200'
+                                      }`}
+                                    >
+                                      {r}
+                                    </span>
+                                  ))
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              {uSubs.length > 0 ? (
+                                <button
+                                  onClick={() => handleOpenDetails(u)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 transition cursor-pointer"
+                                  title="Click to view subscribed policies"
                                 >
-                                  {r}
-                                </span>
-                              ))
-                            ) : (
-                              <span className="text-slate-400">—</span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4">
-                          {uSubs.length > 0 ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
-                              <ShieldCheck className="w-3 h-3 text-teal-600" />
-                              <span>{uSubs.length} Active</span>
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 text-[11px]">0 Enrolled</span>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              u.enabled !== false
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-rose-50 text-rose-700 border border-rose-200'
-                            }`}
-                          >
-                            {u.enabled !== false ? 'Active' : 'Disabled'}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => handleOpenDetails(u)}
-                              className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"
-                              title="View user details & subscriptions"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                            {!isAdmin && (
-                              <button
-                                onClick={() => handleDeleteUser(u)}
-                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
-                                title="Delete user"
+                                  <ShieldCheck className="w-3 h-3 text-teal-600" />
+                                  <span>{uSubs.length} Active Policy{uSubs.length !== 1 ? 'ies' : ''}</span>
+                                </button>
+                              ) : (
+                                <span className="text-slate-400 text-[11px]">0 Enrolled</span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  u.enabled !== false
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                }`}
                               >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
-                          </div>
+                                {u.enabled !== false ? 'Active' : 'Disabled'}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  onClick={() => handleOpenDetails(u)}
+                                  className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"
+                                  title="View user details & subscriptions"
+                                >
+                                  <Eye className="w-4 h-4" />
+                                </button>
+                                {!isAdmin && (
+                                  <button
+                                    onClick={() => handleDeleteUser(u)}
+                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                                    title="Delete user"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan="7" className="py-12 text-center text-slate-400 space-y-2">
+                          <Users className="w-8 h-8 text-slate-300 mx-auto" />
+                          <p className="text-xs font-semibold text-slate-600">No users match your query</p>
                         </td>
                       </tr>
-                    );
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan="7" className="py-12 text-center text-slate-400 space-y-2">
-                      <Users className="w-8 h-8 text-slate-300 mx-auto" />
-                      <p className="text-xs font-semibold text-slate-600">No users match your query</p>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        /* =========================================================================
+           TAB 2: ALL USER POLICY SUBSCRIPTIONS TABLE (ADMIN MASTER VIEW)
+           ========================================================================= */
+        <div className="space-y-4">
+          {/* Subscriptions Search and Filter Bar */}
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-2xs">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={subSearchQuery}
+                onChange={(e) => setSubSearchQuery(e.target.value)}
+                placeholder="Search by subscriber, policy name, ref number, or nominee..."
+                className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Filter className="w-3.5 h-3.5 text-slate-400" />
+              <select
+                value={subStatusFilter}
+                onChange={(e) => setSubStatusFilter(e.target.value)}
+                className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-600"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="ACTIVE">Active Policies</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
+              <span className="text-xs font-semibold text-slate-500">
+                {filteredSubscriptions.length} of {subscriptions.length} Subscriptions
+              </span>
+            </div>
+          </div>
+
+          {/* Master User Policies Table */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+            {loading ? (
+              <div className="py-20 flex justify-center">
+                <LoadingSpinner label="Fetching user policy subscriptions from microservice..." />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
+                      <th className="py-3 px-4">Subscriber</th>
+                      <th className="py-3 px-4">Policy & Subscription Ref</th>
+                      <th className="py-3 px-4">Monthly Premium</th>
+                      <th className="py-3 px-4">Monthly Benefit</th>
+                      <th className="py-3 px-4">Coverage Window</th>
+                      <th className="py-3 px-4">Designated Nominee</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredSubscriptions.length > 0 ? (
+                      filteredSubscriptions.map((sub) => {
+                        const isActive = sub.status === 'ACTIVE' || !sub.status;
+
+                        return (
+                          <tr key={`admin-sub-${sub.id || sub.subscriptionNumber}`} className="hover:bg-slate-50/70 transition">
+                            {/* Subscriber User */}
+                            <td className="py-3.5 px-4">
+                              <div>
+                                <span className="font-bold text-slate-900 block">
+                                  {sub.username || `User #${sub.userId}`}
+                                </span>
+                                <span className="text-[10px] text-slate-400 font-mono">
+                                  ID: #{sub.userId || '—'} {sub.userEmail ? `· ${sub.userEmail}` : ''}
+                                </span>
+                              </div>
+                            </td>
+
+                            {/* Policy & Ref */}
+                            <td className="py-3.5 px-4">
+                              <div>
+                                <span className="font-extrabold text-slate-900 block">
+                                  {sub.policyName || `Policy #${sub.policyId}`}
+                                </span>
+                                <span className="text-[10px] font-mono text-indigo-600 font-medium">
+                                  {sub.subscriptionNumber || `SUB-${sub.id}`}
+                                </span>
+                              </div>
+                            </td>
+
+                            {/* Monthly Premium */}
+                            <td className="py-3.5 px-4 font-bold text-slate-900">
+                              {formatCurrency(sub.monthlyPremium)}/mo
+                            </td>
+
+                            {/* Monthly Benefit */}
+                            <td className="py-3.5 px-4 font-bold text-emerald-600">
+                              {formatCurrency(sub.monthlyIncomeBenefit)}/mo
+                            </td>
+
+                            {/* Coverage Window */}
+                            <td className="py-3.5 px-4">
+                              <span className="font-medium text-slate-700 block">
+                                {formatDate(sub.startDate)} – {formatDate(sub.endDate)}
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                {sub.coverageDurationMonths || 3} Months
+                              </span>
+                            </td>
+
+                            {/* Nominee */}
+                            <td className="py-3.5 px-4">
+                              <span className="font-medium text-slate-800 block">
+                                {sub.nomineeName || 'Primary Account'}
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                {sub.nomineeRelationship || 'Self'}
+                              </span>
+                            </td>
+
+                            {/* Status */}
+                            <td className="py-3.5 px-4">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                                  isActive
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                }`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                                {sub.status || 'ACTIVE'}
+                              </span>
+                            </td>
+
+                            {/* Actions */}
+                            <td className="py-3.5 px-4 text-right">
+                              {isActive && (
+                                <button
+                                  onClick={() => handleCancelSubscriptionAdmin(sub)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-semibold transition"
+                                  title="Cancel subscription as Admin"
+                                >
+                                  <XCircle className="w-3.5 h-3.5" />
+                                  <span>Cancel</span>
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan="8" className="py-12 text-center text-slate-400 space-y-2">
+                          <ShieldCheck className="w-8 h-8 text-slate-300 mx-auto" />
+                          <p className="text-xs font-semibold text-slate-600">No policy subscriptions match your query</p>
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* USER DETAILS MODAL */}
       {isDetailModalOpen && selectedUser && (

@@ -63,6 +63,14 @@ export const UserDashboardOverview = () => {
 
   useEffect(() => {
     fetchUserData();
+
+    const handleStorageChange = () => {
+      fetchUserData();
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
   }, [user]);
 
   const handlePayMonthlyPremium = (sub) => {
