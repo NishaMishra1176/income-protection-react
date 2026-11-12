@@ -45,7 +45,7 @@ export const RazorpayCheckoutModal = ({
 
   // Live Payment Service State
   const [razorpayOrderId, setRazorpayOrderId] = useState('');
-  const [razorpayKeyId, setRazorpayKeyId] = useState('rzp_test_51ZdummyKeyId');
+  const [razorpayKeyId, setRazorpayKeyId] = useState(import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_TyvjLWNs5dv96h');
   const [isBackendConnected, setIsBackendConnected] = useState(false);
   const [isOrderInitializing, setIsOrderInitializing] = useState(false);
 
@@ -76,7 +76,7 @@ export const RazorpayCheckoutModal = ({
         const keyId = res?.razorpayKeyId || res?.data?.razorpayKeyId || res?.keyId || res?.data?.keyId;
         if (isMounted && orderId) {
           setRazorpayOrderId(orderId);
-          setRazorpayKeyId(keyId || 'rzp_test_51ZdummyKeyId');
+          setRazorpayKeyId(keyId || 'rzp_test_TyvjLWNs5dv96h');
           setIsBackendConnected(true);
         }
       }).catch((err) => {
