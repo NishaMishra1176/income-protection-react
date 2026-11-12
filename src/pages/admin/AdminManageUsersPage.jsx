@@ -68,8 +68,10 @@ export const AdminManageUsersPage = () => {
       fetchData();
     };
     window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('coverly_subscriptions_updated', handleStorageChange);
     return () => {
       window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('coverly_subscriptions_updated', handleStorageChange);
     };
   }, []);
 

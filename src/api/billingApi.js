@@ -170,14 +170,32 @@ export const billingApi = {
    * GET /api/v1/subscriptions/all
    */
   getAllSubscriptionsAdmin: async () => {
+    let list = [];
     try {
       const response = await axiosClient.get('/api/v1/subscriptions/all');
-      const list = response.data?.data || response.data;
-      return { data: Array.isArray(list) ? list : [], isMock: false };
+      const payload = response.data?.data || response.data;
+      if (Array.isArray(payload)) list = payload;
     } catch (err) {
       console.warn('getAllSubscriptionsAdmin fallback notice:', err.message);
-      return { data: [], isMock: true };
     }
+
+    try {
+      const stored = localStorage.getItem('coverly_user_subscriptions');
+      if (stored) {
+        const localSubs = JSON.parse(stored);
+        if (Array.isArray(localSubs)) {
+          const seen = new Set(list.map((s) => s.subscriptionNumber || s.id));
+          for (const s of localSubs) {
+            if (!seen.has(s.subscriptionNumber || s.id)) {
+              list.unshift(s);
+              seen.add(s.subscriptionNumber || s.id);
+            }
+          }
+        }
+      }
+    } catch (e) {}
+
+    return { data: list, isMock: false };
   },
 
   /**

@@ -132,8 +132,10 @@ export const UserBillingPage = () => {
       fetchUserData();
     };
     window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('coverly_subscriptions_updated', handleStorageChange);
     return () => {
       window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('coverly_subscriptions_updated', handleStorageChange);
     };
   }, [user]);
 
@@ -176,9 +178,25 @@ export const UserBillingPage = () => {
     }
   };
 
-  const handlePaymentSuccess = (result) => {
+  const handlePaymentSuccess = async (result) => {
     setIsRazorpayModalOpen(false);
-    showToast(`Payment of ₹${result.amount} captured & recorded in financial ledger! Next billing cycle extended.`, 'success');
+    try {
+      if (!paymentPlan?.subscriptionId && paymentPlan?.policyId) {
+        await policyApi.subscribeToPolicy(paymentPlan.policyId, {
+          selectedPlan: paymentPlan,
+          paymentReference: result.paymentId,
+        });
+        showToast(
+          `Payment of ₹${result.amount} verified! Policy "${paymentPlan.name || paymentPlan.policyName}" activated and added to your subscriptions.`,
+          'success'
+        );
+      } else {
+        showToast(`Payment of ₹${result.amount} captured & recorded in financial ledger! Next billing cycle extended.`, 'success');
+      }
+    } catch (err) {
+      console.warn('Error activating policy after billing payment:', err);
+      showToast(`Payment of ₹${result.amount} captured! Next billing cycle extended.`, 'success');
+    }
     fetchUserData();
   };
 
