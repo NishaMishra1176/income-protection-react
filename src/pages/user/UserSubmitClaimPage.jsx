@@ -44,7 +44,7 @@ export const UserSubmitClaimPage = () => {
   useEffect(() => {
     const fetchPolicies = async () => {
       try {
-        const res = await policyApi.getMySubscriptions();
+        const res = await policyApi.getMySubscriptions(user);
         const active = (res.data || []).filter((p) => p.status === 'ACTIVE' || !p.status);
         setPolicies(active);
         if (active.length > 0) {

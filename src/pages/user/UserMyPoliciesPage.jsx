@@ -44,7 +44,7 @@ export const UserMyPoliciesPage = () => {
   const fetchMyPolicies = async () => {
     setLoading(true);
     try {
-      const res = await policyApi.getMySubscriptions();
+      const res = await policyApi.getMySubscriptions(user);
       setSubscriptions(res.data || []);
     } catch (err) {
       console.error('Failed to load user policies', err);
@@ -112,13 +112,18 @@ export const UserMyPoliciesPage = () => {
   };
 
   const filteredSubscriptions = subscriptions.filter((sub) => {
-    const q = searchQuery.toLowerCase();
+    const q = (searchQuery || '').trim().toLowerCase();
+    const policyName = (sub.policyName || '').toLowerCase();
+    const subNum = (sub.subscriptionNumber || '').toLowerCase();
+    const nominee = (sub.nomineeName || '').toLowerCase();
+    const policyId = sub.policyId ? String(sub.policyId) : '';
+
     const matchesSearch =
       !q ||
-      sub.policyName?.toLowerCase().includes(q) ||
-      sub.subscriptionNumber?.toLowerCase().includes(q) ||
-      sub.nomineeName?.toLowerCase().includes(q) ||
-      String(sub.policyId).includes(q);
+      policyName.includes(q) ||
+      subNum.includes(q) ||
+      nominee.includes(q) ||
+      policyId.includes(q);
 
     const matchesStatus =
       statusFilter === 'ALL' ||

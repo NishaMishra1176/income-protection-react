@@ -63,7 +63,7 @@ export const UserBillingPage = () => {
       const [paymentsRes, ledgerRes, userSubsRes, billingSubsRes, plansRes] = await Promise.allSettled([
         billingApi.getUserPayments(userId),
         billingApi.getUserLedger(userId),
-        policyApi.getMySubscriptions(),
+        policyApi.getMySubscriptions(user),
         billingApi.getUserSubscriptions(userId),
         policyApi.getActivePolicies(),
       ]);

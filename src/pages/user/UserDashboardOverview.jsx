@@ -40,7 +40,7 @@ export const UserDashboardOverview = () => {
     setLoading(true);
     try {
       const [myPoliciesRes, activePlansRes, myClaimsRes] = await Promise.allSettled([
-        policyApi.getMySubscriptions(),
+        policyApi.getMySubscriptions(user),
         policyApi.getActivePolicies(),
         claimsApi.getMyClaims(null, user?.id || user?.userId),
       ]);
