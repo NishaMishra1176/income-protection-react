@@ -10,13 +10,22 @@ export const paymentApi = {
    * POST /api/v1/payments/create-order
    */
   createOrder: async ({ userId, policyId, subscriptionId, amount, currency = 'INR', description = '' }) => {
+    const parsedUserId = Number(userId);
+    const validUserId = (!isNaN(parsedUserId) && parsedUserId > 0) ? parsedUserId : 27;
+
+    const parsedPolicyId = Number(policyId);
+    const validPolicyId = (!isNaN(parsedPolicyId) && parsedPolicyId > 0) ? parsedPolicyId : 1;
+
+    const parsedAmount = Number(amount);
+    const validAmount = (!isNaN(parsedAmount) && parsedAmount > 0) ? parsedAmount : 299;
+
     const response = await axiosClient.post('/api/v1/payments/create-order', {
-      userId: userId ? Number(userId) : null,
-      policyId: policyId ? Number(policyId) : null,
-      subscriptionId: subscriptionId ? Number(subscriptionId) : null,
-      amount: Number(amount),
-      currency,
-      description,
+      userId: validUserId,
+      policyId: validPolicyId,
+      subscriptionId: subscriptionId && !isNaN(Number(subscriptionId)) ? Number(subscriptionId) : null,
+      amount: validAmount,
+      currency: currency || 'INR',
+      description: description || `Policy Premium Payment for User #${validUserId}`,
     });
     return response.data?.data || response.data;
   },

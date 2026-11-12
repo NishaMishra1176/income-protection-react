@@ -6,6 +6,7 @@ const DEFAULT_DIRECT_AUTH_URL = 'http://localhost:8081';
 const DEFAULT_DIRECT_BILLING_URL = 'http://localhost:8082';
 const DEFAULT_DIRECT_CLAIMS_URL = 'http://localhost:8083';
 const DEFAULT_DIRECT_NOTIFICATION_URL = 'http://localhost:8084';
+const DEFAULT_DIRECT_PAYMENT_URL = 'http://localhost:8085';
 
 export const getStoredApiBaseUrl = () => {
   return localStorage.getItem('api_target_url') || import.meta.env.VITE_API_BASE_URL || DEFAULT_GATEWAY_URL;
@@ -86,10 +87,11 @@ axiosClient.interceptors.response.use(
         urlPath.includes('/api/v1/user-policies')
       ) {
         directUrl = DEFAULT_DIRECT_AUTH_URL;
+      } else if (urlPath.includes('/api/v1/payments')) {
+        directUrl = DEFAULT_DIRECT_PAYMENT_URL;
       } else if (
         urlPath.includes('/api/v1/billing') ||
         urlPath.includes('/api/v1/ledger') ||
-        urlPath.includes('/api/v1/payments') ||
         urlPath.includes('/api/v1/subscriptions')
       ) {
         directUrl = DEFAULT_DIRECT_BILLING_URL;
