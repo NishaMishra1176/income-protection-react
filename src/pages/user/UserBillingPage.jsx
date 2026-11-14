@@ -69,7 +69,7 @@ export const UserBillingPage = () => {
       ]);
 
       if (paymentsRes.status === 'fulfilled') {
-        setPayments(paymentsRes.value?.data || []);
+        const rawPayments = paymentsRes.value?.data || []; setPayments(rawPayments.filter((p) => p.status !== "CREATED" && p.paymentStatus !== "CREATED"));
       }
       if (ledgerRes.status === 'fulfilled') {
         setLedgerEntries(ledgerRes.value?.data || []);

@@ -69,6 +69,11 @@ export const RazorpayCheckoutModal = ({
   const [isBackendConnected, setIsBackendConnected] = useState(false);
   const [isOrderInitializing, setIsOrderInitializing] = useState(false);
 
+  // Deduplication refs to prevent double order generation and double callback execution
+  const orderInitPromiseRef = React.useRef(null);
+  const initializedPlanRef = React.useRef(null);
+  const hasTriggeredSuccessRef = React.useRef(false);
+
   useEffect(() => {
     setActivePlan(plan);
   }, [plan]);
@@ -79,12 +84,20 @@ export const RazorpayCheckoutModal = ({
       setFlowState('input');
       setProcessingStatus('');
       setPaymentResult(null);
-      setIsOrderInitializing(true);
+      hasTriggeredSuccessRef.current = false;
 
+      const planKey = `${activePlan.id || activePlan.policyId}-${activePlan.monthlyPremium}`;
+      if (initializedPlanRef.current === planKey && razorpayOrderId) {
+        // Order already initialized for this plan in this session
+        setIsOrderInitializing(false);
+        return;
+      }
+
+      setIsOrderInitializing(true);
       const premiumAmount = Number(activePlan.monthlyPremium) || 299;
 
       // Call live Payment Service (:8085 via API Gateway :8080) to create Razorpay Order
-      paymentApi.createOrder({
+      const initPromise = paymentApi.createOrder({
         userId: user?.id || user?.userId || 27,
         policyId: activePlan.policyId || activePlan.id || 1,
         subscriptionId: activePlan.subscriptionId || (activePlan.subscriptionNumber ? activePlan.id : null),
@@ -98,19 +111,29 @@ export const RazorpayCheckoutModal = ({
           setRazorpayOrderId(orderId);
           setRazorpayKeyId(keyId || 'rzp_test_TyvjLWNs5dv96h');
           setIsBackendConnected(true);
+          initializedPlanRef.current = planKey;
         }
+        return { orderId, keyId };
       }).catch((err) => {
         console.warn('[PaymentGateway] Order init notice:', err);
         if (isMounted) {
           setRazorpayOrderId('');
           setIsBackendConnected(false);
         }
+        return null;
       }).finally(() => {
         if (isMounted) setIsOrderInitializing(false);
       });
+
+      orderInitPromiseRef.current = initPromise;
+    } else if (!isOpen) {
+      initializedPlanRef.current = null;
+      orderInitPromiseRef.current = null;
+      setRazorpayOrderId('');
+      hasTriggeredSuccessRef.current = false;
     }
     return () => { isMounted = false; };
-  }, [isOpen, activePlan, user]);
+  }, [isOpen, activePlan?.id, activePlan?.monthlyPremium, user?.id]);
 
   if (!isOpen || !activePlan) return null;
 
@@ -126,11 +149,19 @@ export const RazorpayCheckoutModal = ({
       return;
     }
 
-    // Ensure order is created on backend
+    // Ensure order is created on backend without duplicating
     let orderIdToUse = razorpayOrderId;
     let keyIdToUse = razorpayKeyId;
 
-    if (!orderIdToUse || !isBackendConnected) {
+    if (!orderIdToUse && orderInitPromiseRef.current) {
+      const initResult = await orderInitPromiseRef.current;
+      if (initResult?.orderId) {
+        orderIdToUse = initResult.orderId;
+        keyIdToUse = initResult.keyId || keyIdToUse;
+      }
+    }
+
+    if (!orderIdToUse) {
       try {
         const orderRes = await paymentApi.createOrder({
           userId: user?.id || user?.userId || 27,
@@ -174,6 +205,9 @@ export const RazorpayCheckoutModal = ({
       description: activePlan.name || activePlan.policyName || 'Policy Premium Payment',
       order_id: orderIdToUse,
       handler: async function (response) {
+        if (hasTriggeredSuccessRef.current) return;
+        hasTriggeredSuccessRef.current = true;
+
         setFlowState('processing');
         setProcessingStatus('Payment captured by Razorpay. Verifying cryptographic HMAC-SHA256 signature with backend via API Gateway (:8080)...');
         try {
@@ -252,6 +286,7 @@ export const RazorpayCheckoutModal = ({
   };
 
   const handleSimulatePayment = () => {
+    if (hasTriggeredSuccessRef.current) return;
     setFlowState('processing');
     setProcessingStatus('Connecting to Razorpay secure gateway...');
 

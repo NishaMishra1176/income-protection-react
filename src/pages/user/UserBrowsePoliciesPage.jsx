@@ -57,6 +57,7 @@ export const UserBrowsePoliciesPage = () => {
   });
   const [isSubscribing, setIsSubscribing] = useState(false);
   const [subscribeError, setSubscribeError] = useState('');
+  const isSubscribingRef = React.useRef(false);
 
   const { showToast } = useNotification();
   const navigate = useNavigate();
@@ -139,7 +140,8 @@ export const UserBrowsePoliciesPage = () => {
 
   // Step 2: Razorpay mock payment completes successfully
   const handlePaymentSuccess = async (paymentResult) => {
-    if (!selectedPlan) return;
+    if (!selectedPlan || isSubscribingRef.current) return;
+    isSubscribingRef.current = true;
     setIsSubscribing(true);
     try {
       // 1. Create subscription in live backend user-policy-service and local table store
@@ -166,6 +168,9 @@ export const UserBrowsePoliciesPage = () => {
       navigate('/user/policies');
     } finally {
       setIsSubscribing(false);
+      setTimeout(() => {
+        isSubscribingRef.current = false;
+      }, 2500);
     }
   };
 
