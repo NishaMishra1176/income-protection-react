@@ -78,28 +78,37 @@ export const UserBillingPage = () => {
       // Merge and deduplicate subscriptions from both User-Policy Service and Billing-Ledger Service
       const allSubs = [];
       const seen = new Set();
+      const seenPaymentRefs = new Set();
 
       const addSub = (s) => {
         if (!s) return;
         const key = s.subscriptionNumber || `SUB-${s.id}-${s.policyId}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          const computedNextDue = s.nextBillingDate || calculateNextMonthlyDue(s.startDate) || s.endDate;
-          allSubs.push({
-            ...s,
-            id: s.id,
-            policyId: s.policyId,
-            policyName: s.policyName || s.planName || `Income Protection Policy #${s.policyId}`,
-            subscriptionNumber: s.subscriptionNumber || `SUB-${s.id}`,
-            monthlyPremium: Number(s.monthlyPremium || s.premiumAmount || 299),
-            coverageAmount: Number(s.coverageAmount || s.monthlyIncomeBenefit || 15000),
-            billingCycle: s.billingCycle || 'MONTHLY',
-            startDate: s.startDate,
-            nextBillingDate: computedNextDue,
-            status: (s.status || 'ACTIVE').toUpperCase(),
-            autoRenew: s.autoRenew !== false,
-          });
+        const payRef = s.paymentReference;
+
+        if (seen.has(key)) return;
+        if (payRef && seenPaymentRefs.has(payRef)) {
+          console.debug('UserBillingPage: deduplicated twin subscription with paymentReference:', payRef);
+          return;
         }
+
+        seen.add(key);
+        if (payRef) seenPaymentRefs.add(payRef);
+
+        const computedNextDue = s.nextBillingDate || calculateNextMonthlyDue(s.startDate) || s.endDate;
+        allSubs.push({
+          ...s,
+          id: s.id,
+          policyId: s.policyId,
+          policyName: s.policyName || s.planName || `Income Protection Policy #${s.policyId}`,
+          subscriptionNumber: s.subscriptionNumber || `SUB-${s.id}`,
+          monthlyPremium: Number(s.monthlyPremium || s.premiumAmount || 299),
+          coverageAmount: Number(s.coverageAmount || s.monthlyIncomeBenefit || 15000),
+          billingCycle: s.billingCycle || 'MONTHLY',
+          startDate: s.startDate,
+          nextBillingDate: computedNextDue,
+          status: (s.status || 'ACTIVE').toUpperCase(),
+          autoRenew: s.autoRenew !== false,
+        });
       };
 
       // Real user policy subscriptions MUST come first!
@@ -178,7 +187,11 @@ export const UserBillingPage = () => {
     }
   };
 
+  const isBillingPaymentProcessingRef = React.useRef(false);
+
   const handlePaymentSuccess = async (result) => {
+    if (isBillingPaymentProcessingRef.current) return;
+    isBillingPaymentProcessingRef.current = true;
     setIsRazorpayModalOpen(false);
     try {
       if (!paymentPlan?.subscriptionId && paymentPlan?.policyId) {
@@ -196,6 +209,10 @@ export const UserBillingPage = () => {
     } catch (err) {
       console.warn('Error activating policy after billing payment:', err);
       showToast(`Payment of ₹${result.amount} captured! Next billing cycle extended.`, 'success');
+    } finally {
+      setTimeout(() => {
+        isBillingPaymentProcessingRef.current = false;
+      }, 2500);
     }
     fetchUserData();
   };
@@ -204,8 +221,15 @@ export const UserBillingPage = () => {
     showToast(`Downloading tax receipt for Transaction ${payment.transactionId || payment.id}...`, 'info');
   };
 
-  const totalPaid = payments
-    .filter((p) => p.status === 'SUCCESS' || p.status === 'Paid')
+  // Filter out unattempted / abandoned draft checkout orders that never completed payment
+  const displayPayments = payments.filter((p) => {
+    const status = (p.paymentStatus || p.status || '').toUpperCase();
+    if (status === 'CREATED' && !p.razorpayPaymentId) return false;
+    return true;
+  });
+
+  const totalPaid = displayPayments
+    .filter((p) => p.status === 'SUCCESS' || p.status === 'Paid' || p.paymentStatus === 'SUCCESS')
     .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
   const activeSubs = subscriptions.filter((s) => s.status === 'ACTIVE');
@@ -599,7 +623,7 @@ export const UserBillingPage = () => {
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900">Payment Transactions</h2>
-            <span className="text-xs text-slate-400">{payments.length} Records</span>
+            <span className="text-xs text-slate-400">{displayPayments.length} Records</span>
           </div>
 
           <div className="overflow-x-auto">
@@ -616,8 +640,8 @@ export const UserBillingPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {payments.length > 0 ? (
-                  payments.map((p) => (
+                {displayPayments.length > 0 ? (
+                  displayPayments.map((p) => (
                     <tr key={p.id} className="hover:bg-slate-50/70 transition">
                       <td className="py-3.5 px-4 font-bold text-slate-900 font-mono">
                         {p.transactionId || `TXN-${p.id}`}

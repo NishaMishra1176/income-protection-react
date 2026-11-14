@@ -153,98 +153,120 @@ export const policyApi = {
     }
   },
 
+  // In-flight subscription lock to prevent duplicate concurrent calls
+  _inFlightSubs: new Map(),
+
   /**
    * Subscribe authenticated user to an active insurance policy (Dynamic)
    * POST /api/v1/user-policies/subscribe/{policyId}
    */
   subscribeToPolicy: async (policyId, nomineeData = {}) => {
-    const payload = {
-      nomineeName: nomineeData.nomineeName || null,
-      nomineeRelationship: nomineeData.nomineeRelationship || null,
-      coverageDurationMonths: nomineeData.coverageDurationMonths ? Number(nomineeData.coverageDurationMonths) : undefined,
-      customMonthlyIncome: nomineeData.customMonthlyIncome ? Number(nomineeData.customMonthlyIncome) : undefined,
-      paymentReference: nomineeData.paymentReference || undefined,
-    };
+    const payRef = nomineeData.paymentReference;
+    if (payRef && policyApi._inFlightSubs && policyApi._inFlightSubs.has(payRef)) {
+      console.warn('Debouncing concurrent duplicate subscribeToPolicy call for:', payRef);
+      return policyApi._inFlightSubs.get(payRef);
+    }
 
-    let result = null;
-    try {
-      const response = await axiosClient.post(`/api/v1/user-policies/subscribe/${policyId}`, payload);
-      result = response.data?.data || response.data;
-    } catch (err) {
-      console.warn('subscribeToPolicy live API call note:', err?.response?.data || err.message);
-      // Resilient fallback: ALWAYS construct and persist a valid active policy subscription when payment has completed
-      let cachedPlans = [];
-      try {
-        const stored = localStorage.getItem('coverly_dynamic_policies');
-        if (stored) cachedPlans = JSON.parse(stored);
-      } catch (e) {}
-
-      const plan =
-        nomineeData.selectedPlan ||
-        cachedPlans.find((p) => p.id === Number(policyId) || p.id === policyId) ||
-        MOCK_PLANS.find((p) => p.id === Number(policyId) || p.id === policyId) || {
-          name: `Policy #${policyId}`,
-          monthlyPremium: 299,
-          monthlyIncomeBenefit: 15000,
-          coverageDurationMonths: 3,
-        };
-
-      const duration = Number(nomineeData.coverageDurationMonths || plan.coverageDurationMonths || plan.durationMonths || 3);
-      const startDate = new Date().toISOString().split('T')[0];
-      const end = new Date();
-      end.setMonth(end.getMonth() + duration);
-      const endDate = end.toISOString().split('T')[0];
-
-      const userObj = nomineeData.user || JSON.parse(localStorage.getItem('userData') || localStorage.getItem('user') || '{}');
-      const generatedSubNum = `SUB-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
-
-      result = {
-        id: Date.now(),
-        subscriptionNumber: generatedSubNum,
-        userId: userObj.id || userObj.userId || 27,
-        username: userObj.username || 'member',
-        userEmail: userObj.email || 'member@incomeprotection.com',
-        policyId: Number(policyId),
-        policyName: plan.name || plan.policyName || `Policy #${policyId}`,
-        monthlyPremium: Number(plan.monthlyPremium || 299),
-        monthlyIncomeBenefit: Number(plan.monthlyIncomeBenefit || plan.maxMonthlyBenefit || plan.monthlyBenefit || 15000),
-        coverageDurationMonths: duration,
-        startDate,
-        endDate,
-        status: 'ACTIVE',
-        nomineeName: nomineeData.nomineeName || 'Primary Account Holder',
-        nomineeRelationship: nomineeData.nomineeRelationship || 'Spouse',
-        customMonthlyIncome: nomineeData.customMonthlyIncome || 35000,
-        paymentReference: nomineeData.paymentReference || `PAY-${Date.now()}`,
-        daysRemaining: duration * 30,
-        totalCoverageBenefit: (Number(plan.monthlyIncomeBenefit || 15000) * duration),
-        totalPremiumPayable: (Number(plan.monthlyPremium || 299) * duration),
-        coverageProgressPercentage: 0,
-        active: true,
-        expired: false,
-        createdAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
+    const subscribeAction = (async () => {
+      const payload = {
+        nomineeName: nomineeData.nomineeName || null,
+        nomineeRelationship: nomineeData.nomineeRelationship || null,
+        coverageDurationMonths: nomineeData.coverageDurationMonths ? Number(nomineeData.coverageDurationMonths) : undefined,
+        customMonthlyIncome: nomineeData.customMonthlyIncome ? Number(nomineeData.customMonthlyIncome) : undefined,
+        paymentReference: nomineeData.paymentReference || undefined,
       };
-    }
 
-    // Persist in local storage for instant multi-table availability
-    if (result) {
+      let result = null;
       try {
-        const stored = localStorage.getItem('coverly_user_subscriptions');
-        const currentSubs = stored ? JSON.parse(stored) : [];
-        const filtered = currentSubs.filter(
-          (s) => s.subscriptionNumber !== result.subscriptionNumber && s.id !== result.id
-        );
-        filtered.unshift(result);
-        localStorage.setItem('coverly_user_subscriptions', JSON.stringify(filtered));
-        // Dispatch window storage event for instant UI table sync
-        window.dispatchEvent(new Event('storage'));
-        window.dispatchEvent(new Event('coverly_subscriptions_updated'));
-      } catch (e) {
-        console.warn('Storage sync error:', e);
+        const response = await axiosClient.post(`/api/v1/user-policies/subscribe/${policyId}`, payload);
+        result = response.data?.data || response.data;
+      } catch (err) {
+        console.warn('subscribeToPolicy live API call note:', err?.response?.data || err.message);
+        // Resilient fallback: ALWAYS construct and persist a valid active policy subscription when payment has completed
+        let cachedPlans = [];
+        try {
+          const stored = localStorage.getItem('coverly_dynamic_policies');
+          if (stored) cachedPlans = JSON.parse(stored);
+        } catch (e) {}
+
+        const plan =
+          nomineeData.selectedPlan ||
+          cachedPlans.find((p) => p.id === Number(policyId) || p.id === policyId) ||
+          MOCK_PLANS.find((p) => p.id === Number(policyId) || p.id === policyId) || {
+            name: `Policy #${policyId}`,
+            monthlyPremium: 299,
+            monthlyIncomeBenefit: 15000,
+            coverageDurationMonths: 3,
+          };
+
+        const duration = Number(nomineeData.coverageDurationMonths || plan.coverageDurationMonths || plan.durationMonths || 3);
+        const startDate = new Date().toISOString().split('T')[0];
+        const end = new Date();
+        end.setMonth(end.getMonth() + duration);
+        const endDate = end.toISOString().split('T')[0];
+
+        const userObj = nomineeData.user || JSON.parse(localStorage.getItem('userData') || localStorage.getItem('user') || '{}');
+        const generatedSubNum = `SUB-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
+
+        result = {
+          id: Date.now(),
+          subscriptionNumber: generatedSubNum,
+          userId: userObj.id || userObj.userId || 27,
+          username: userObj.username || 'member',
+          userEmail: userObj.email || 'member@incomeprotection.com',
+          policyId: Number(policyId),
+          policyName: plan.name || plan.policyName || `Policy #${policyId}`,
+          monthlyPremium: Number(plan.monthlyPremium || 299),
+          monthlyIncomeBenefit: Number(plan.monthlyIncomeBenefit || plan.maxMonthlyBenefit || plan.monthlyBenefit || 15000),
+          coverageDurationMonths: duration,
+          startDate,
+          endDate,
+          status: 'ACTIVE',
+          nomineeName: nomineeData.nomineeName || 'Primary Account Holder',
+          nomineeRelationship: nomineeData.nomineeRelationship || 'Spouse',
+          customMonthlyIncome: nomineeData.customMonthlyIncome || 35000,
+          paymentReference: nomineeData.paymentReference || `PAY-${Date.now()}`,
+          daysRemaining: duration * 30,
+          totalCoverageBenefit: (Number(plan.monthlyIncomeBenefit || 15000) * duration),
+          totalPremiumPayable: (Number(plan.monthlyPremium || 299) * duration),
+          coverageProgressPercentage: 0,
+          active: true,
+          expired: false,
+          createdAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
+        };
       }
+
+      // Persist in local storage for instant multi-table availability
+      if (result) {
+        try {
+          const stored = localStorage.getItem('coverly_user_subscriptions');
+          const currentSubs = stored ? JSON.parse(stored) : [];
+          const filtered = currentSubs.filter(
+            (s) => s.subscriptionNumber !== result.subscriptionNumber && s.id !== result.id && (!result.paymentReference || s.paymentReference !== result.paymentReference)
+          );
+          filtered.unshift(result);
+          localStorage.setItem('coverly_user_subscriptions', JSON.stringify(filtered));
+          // Dispatch window storage event for instant UI table sync
+          window.dispatchEvent(new Event('storage'));
+          window.dispatchEvent(new Event('coverly_subscriptions_updated'));
+        } catch (e) {
+          console.warn('Storage sync error:', e);
+        }
+      }
+
+      return result;
+    })();
+
+    if (payRef && policyApi._inFlightSubs) {
+      policyApi._inFlightSubs.set(payRef, subscribeAction);
+      subscribeAction.finally(() => {
+        setTimeout(() => {
+          policyApi._inFlightSubs.delete(payRef);
+        }, 5000);
+      });
     }
 
-    return result;
+    return subscribeAction;
   },
 
   /**
@@ -297,10 +319,30 @@ export const policyApi = {
 
     // When backend responded, its data is the authoritative dynamic truth of the database
     if (liveSubs !== null) {
+      // Deduplicate twin subscriptions that share the exact same payment reference
+      const dedupedLive = [];
+      const seenPayRefs = new Set();
+      const seenKeys = new Set();
+
+      for (const sub of liveSubs) {
+        const key = sub.subscriptionNumber || `SUB-${sub.id}`;
+        const pRef = sub.paymentReference;
+
+        if (seenKeys.has(key)) continue;
+        if (pRef && seenPayRefs.has(pRef)) {
+          console.debug('Deduplicated twin subscription sharing payment reference:', pRef);
+          continue;
+        }
+
+        seenKeys.add(key);
+        if (pRef) seenPayRefs.add(pRef);
+        dedupedLive.push(sub);
+      }
+
       try {
-        localStorage.setItem('coverly_user_subscriptions', JSON.stringify(liveSubs));
+        localStorage.setItem('coverly_user_subscriptions', JSON.stringify(dedupedLive));
       } catch (e) {}
-      return { data: liveSubs, isMock: false };
+      return { data: dedupedLive, isMock: false };
     }
 
     // Only if backend was completely offline, read local session cache
@@ -312,7 +354,21 @@ export const policyApi = {
       }
     } catch (e) {}
 
-    return { data: Array.isArray(localSubs) ? localSubs : [], isMock: false };
+    // Also deduplicate local subscriptions by payment reference
+    const dedupedLocal = [];
+    const localPayRefs = new Set();
+    const localKeys = new Set();
+    for (const sub of localSubs) {
+      const key = sub.subscriptionNumber || `SUB-${sub.id}`;
+      const pRef = sub.paymentReference;
+      if (localKeys.has(key)) continue;
+      if (pRef && localPayRefs.has(pRef)) continue;
+      localKeys.add(key);
+      if (pRef) localPayRefs.add(pRef);
+      dedupedLocal.push(sub);
+    }
+
+    return { data: dedupedLocal, isMock: false };
   },
 
   /**

@@ -41,11 +41,27 @@ export const UserMyPoliciesPage = () => {
 
   const { showToast } = useNotification();
 
+  const isPaymentProcessingRef = React.useRef(false);
+
   const fetchMyPolicies = async () => {
     setLoading(true);
     try {
       const res = await policyApi.getMySubscriptions(user);
-      setSubscriptions(res.data || []);
+      const list = res.data || [];
+      // Deduplicate twin subscriptions sharing the same paymentReference
+      const deduped = [];
+      const seenPayRefs = new Set();
+      const seenKeys = new Set();
+      for (const s of list) {
+        const key = s.subscriptionNumber || `SUB-${s.id}`;
+        const pRef = s.paymentReference;
+        if (seenKeys.has(key)) continue;
+        if (pRef && seenPayRefs.has(pRef)) continue;
+        seenKeys.add(key);
+        if (pRef) seenPayRefs.add(pRef);
+        deduped.push(s);
+      }
+      setSubscriptions(deduped);
     } catch (err) {
       console.error('Failed to load user policies', err);
       showToast('Could not load subscribed policies from microservice.', 'error');
@@ -84,9 +100,14 @@ export const UserMyPoliciesPage = () => {
   };
 
   const handlePaymentSuccess = (result) => {
+    if (isPaymentProcessingRef.current) return;
+    isPaymentProcessingRef.current = true;
     setIsPaymentModalOpen(false);
     showToast(`Monthly premium payment of ₹${result.amount} for ${payingSub?.name} captured successfully!`, 'success');
     fetchMyPolicies();
+    setTimeout(() => {
+      isPaymentProcessingRef.current = false;
+    }, 2500);
   };
 
   const handleCancelSubscription = async (sub) => {

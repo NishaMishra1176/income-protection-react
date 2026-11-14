@@ -287,6 +287,7 @@ export const RazorpayCheckoutModal = ({
 
   const handleSimulatePayment = () => {
     if (hasTriggeredSuccessRef.current) return;
+    hasTriggeredSuccessRef.current = true;
     setFlowState('processing');
     setProcessingStatus('Connecting to Razorpay secure gateway...');
 
