@@ -401,10 +401,14 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('isDemoUser');
     localStorage.removeItem('userData');
     localStorage.removeItem('username');
+    localStorage.removeItem('coverly_user_subscriptions');
+    localStorage.removeItem('coverly_dynamic_policies');
     setToken(null);
     setUser(null);
     setIsDemoUser(false);
     setAuthError(null);
+    window.dispatchEvent(new Event('storage'));
+    window.dispatchEvent(new Event('coverly_subscriptions_updated'));
   };
 
   const updateUserProfile = (updatedFields) => {

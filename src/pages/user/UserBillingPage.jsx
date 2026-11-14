@@ -79,20 +79,27 @@ export const UserBillingPage = () => {
       const allSubs = [];
       const seen = new Set();
       const seenPaymentRefs = new Set();
+      const seenPolicyIds = new Set();
 
       const addSub = (s) => {
         if (!s) return;
-        const key = s.subscriptionNumber || `SUB-${s.id}-${s.policyId}`;
+        const key = s.subscriptionNumber || SUB--;
         const payRef = s.paymentReference;
+        const polKey = s.policyId ? `POL-${s.policyId}` : null;
 
         if (seen.has(key)) return;
         if (payRef && seenPaymentRefs.has(payRef)) {
           console.debug('UserBillingPage: deduplicated twin subscription with paymentReference:', payRef);
           return;
         }
+        if (polKey && seenPolicyIds.has(polKey)) {
+          console.debug('UserBillingPage: deduplicated twin subscription with policy ID:', polKey);
+          return;
+        }
 
         seen.add(key);
         if (payRef) seenPaymentRefs.add(payRef);
+        if (polKey) seenPolicyIds.add(polKey);
 
         const computedNextDue = s.nextBillingDate || calculateNextMonthlyDue(s.startDate) || s.endDate;
         allSubs.push({
@@ -221,12 +228,25 @@ export const UserBillingPage = () => {
     showToast(`Downloading tax receipt for Transaction ${payment.transactionId || payment.id}...`, 'info');
   };
 
-  // Filter out unattempted / abandoned draft checkout orders that never completed payment
-  const displayPayments = payments.filter((p) => {
-    const status = (p.paymentStatus || p.status || '').toUpperCase();
-    if (status === 'CREATED' && !p.razorpayPaymentId) return false;
-    return true;
-  });
+  // Strictly filter and deduplicate payments by transaction and payment reference
+  const displayPayments = React.useMemo(() => {
+    const seenTx = new Set();
+    const result = [];
+    for (const p of payments) {
+      const status = (p.paymentStatus || p.status || '').toUpperCase();
+      if (status === 'CREATED' && !p.razorpayPaymentId) continue;
+
+      const key =
+        p.razorpayPaymentId ||
+        p.transactionId ||
+        (p.razorpayOrderId ? `${p.razorpayOrderId}-${p.amount}` : `PAY-${p.id}`);
+
+      if (seenTx.has(key)) continue;
+      seenTx.add(key);
+      result.push(p);
+    }
+    return result;
+  }, [payments]);
 
   const totalPaid = displayPayments
     .filter((p) => p.status === 'SUCCESS' || p.status === 'Paid' || p.paymentStatus === 'SUCCESS')
@@ -403,83 +423,117 @@ export const UserBillingPage = () => {
               </p>
             </div>
 
-            <Link
-              to="/user/plans"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/50 text-indigo-700 hover:bg-indigo-100/70 font-bold text-xs transition self-start sm:self-auto"
-            >
-              <PlusCircle className="w-3.5 h-3.5" />
-              <span>Subscribe to Another Policy</span>
-            </Link>
+            <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+              <div className="flex items-center bg-slate-100 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setDuesViewMode('table')}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                    duesViewMode === 'table' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <Table className="w-3.5 h-3.5" />
+                  <span>Table View</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDuesViewMode('cards')}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                    duesViewMode === 'cards' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>Cards View</span>
+                </button>
+              </div>
+
+              <Link
+                to="/user/plans"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/50 text-indigo-700 hover:bg-indigo-100/70 font-bold text-xs transition"
+              >
+                <PlusCircle className="w-3.5 h-3.5" />
+                <span>Subscribe to Another Policy</span>
+              </Link>
+            </div>
           </div>
 
-          {/* Quick-Pay Cards for Each Purchased Policy */}
-          {subscriptions.length > 0 && (
-            <div className="p-5 bg-slate-50/60 border-b border-slate-100">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-3">
-                Quick-Pay Monthly Premiums by Purchased Policy
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {subscriptions.map((sub) => {
-                  const isCancelled = sub.status === 'CANCELLED';
-                  const dueInfo = getDueStatusInfo(sub.nextBillingDate, sub.status);
+          {duesViewMode === 'cards' ? (
+            /* Quick-Pay Cards View */
+            subscriptions.length > 0 ? (
+              <div className="p-5 bg-slate-50/60 border-b border-slate-100">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-3">
+                  Quick-Pay Monthly Premiums by Purchased Policy
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {subscriptions.map((sub) => {
+                    const isCancelled = sub.status === 'CANCELLED';
+                    const dueInfo = getDueStatusInfo(sub.nextBillingDate, sub.status);
 
-                  return (
-                    <div
-                      key={`card-${sub.id || sub.subscriptionNumber}`}
-                      className="bg-white p-4 rounded-2xl border border-slate-200/90 hover:border-indigo-300 hover:shadow-sm transition space-y-3 flex flex-col justify-between"
-                    >
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">
-                            Purchased Policy
-                          </span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${dueInfo.color}`}>
-                            {dueInfo.label}
-                          </span>
+                    return (
+                      <div
+                        key={`card-${sub.id || sub.subscriptionNumber}`}
+                        className="bg-white p-4 rounded-2xl border border-slate-200/90 hover:border-indigo-300 hover:shadow-sm transition space-y-3 flex flex-col justify-between"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">
+                              Purchased Policy
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${dueInfo.color}`}>
+                              {dueInfo.label}
+                            </span>
+                          </div>
+                          <h3 className="font-extrabold text-slate-900 text-xs line-clamp-1">
+                            {sub.policyName}
+                          </h3>
+                          <p className="text-[10px] font-mono text-slate-400">
+                            Ref: {sub.subscriptionNumber}
+                          </p>
                         </div>
-                        <h3 className="font-extrabold text-slate-900 text-xs line-clamp-1">
-                          {sub.policyName}
-                        </h3>
-                        <p className="text-[10px] font-mono text-slate-400">
-                          Ref: {sub.subscriptionNumber}
-                        </p>
+
+                        <div className="pt-2 border-t border-slate-100 flex items-baseline justify-between">
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">Monthly Premium Due</span>
+                            <span className="text-base font-black text-slate-900">
+                              {formatCurrency(sub.monthlyPremium)}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[10px] text-slate-400 block">Guaranteed Benefit</span>
+                            <span className="text-xs font-bold text-emerald-600">
+                              {formatCurrency(sub.coverageAmount)}/mo
+                            </span>
+                          </div>
+                        </div>
+
+                        {!isCancelled ? (
+                          <button
+                            onClick={() => handlePaySubscription(sub)}
+                            className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs shadow-xs hover:shadow-indigo-600/20 transition cursor-pointer"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" />
+                            <span>Pay {formatCurrency(sub.monthlyPremium)} Premium</span>
+                          </button>
+                        ) : (
+                          <span className="text-center text-[11px] text-slate-400 italic py-1 block">
+                            Subscription Cancelled
+                          </span>
+                        )}
                       </div>
-
-                      <div className="pt-2 border-t border-slate-100 flex items-baseline justify-between">
-                        <div>
-                          <span className="text-[10px] text-slate-400 block">Monthly Premium Due</span>
-                          <span className="text-base font-black text-slate-900">
-                            {formatCurrency(sub.monthlyPremium)}
-                          </span>
-                        </div>
-                        <div className="text-right">
-                          <span className="text-[10px] text-slate-400 block">Guaranteed Benefit</span>
-                          <span className="text-xs font-bold text-emerald-600">
-                            {formatCurrency(sub.coverageAmount)}/mo
-                          </span>
-                        </div>
-                      </div>
-
-                      {!isCancelled ? (
-                        <button
-                          onClick={() => handlePaySubscription(sub)}
-                          className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs shadow-xs hover:shadow-indigo-600/20 transition cursor-pointer"
-                        >
-                          <CreditCard className="w-3.5 h-3.5" />
-                          <span>Pay {formatCurrency(sub.monthlyPremium)} Premium</span>
-                        </button>
-                      ) : (
-                        <span className="text-center text-[11px] text-slate-400 italic py-1 block">
-                          Subscription Cancelled
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
-
+            ) : (
+              <div className="p-12 text-center text-slate-400">
+                <ShieldCheck className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+                <h3 className="text-sm font-bold text-slate-800">No Subscribed Policy Options Found</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  You haven't subscribed to an income protection policy yet.
+                </p>
+              </div>
+            )
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
@@ -615,6 +669,7 @@ export const UserBillingPage = () => {
               </tbody>
             </table>
           </div>
+          )}
         </div>
       ) : activeTab === 'payments' ? (
         /* =========================================================================

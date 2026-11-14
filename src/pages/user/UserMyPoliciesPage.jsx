@@ -52,13 +52,17 @@ export const UserMyPoliciesPage = () => {
       const deduped = [];
       const seenPayRefs = new Set();
       const seenKeys = new Set();
+      const seenPolicyIds = new Set();
       for (const s of list) {
         const key = s.subscriptionNumber || `SUB-${s.id}`;
         const pRef = s.paymentReference;
+        const polKey = s.policyId ? `POL-${s.policyId}` : null;
         if (seenKeys.has(key)) continue;
         if (pRef && seenPayRefs.has(pRef)) continue;
+        if (polKey && seenPolicyIds.has(polKey)) continue;
         seenKeys.add(key);
         if (pRef) seenPayRefs.add(pRef);
+        if (polKey) seenPolicyIds.add(polKey);
         deduped.push(s);
       }
       setSubscriptions(deduped);

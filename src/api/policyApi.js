@@ -324,18 +324,25 @@ export const policyApi = {
       const seenPayRefs = new Set();
       const seenKeys = new Set();
 
+      const seenPolicyIds = new Set();
       for (const sub of liveSubs) {
         const key = sub.subscriptionNumber || `SUB-${sub.id}`;
         const pRef = sub.paymentReference;
+        const polKey = sub.policyId ? `POL-${sub.policyId}` : null;
 
         if (seenKeys.has(key)) continue;
         if (pRef && seenPayRefs.has(pRef)) {
           console.debug('Deduplicated twin subscription sharing payment reference:', pRef);
           continue;
         }
+        if (polKey && seenPolicyIds.has(polKey)) {
+          console.debug('Deduplicated twin subscription sharing policy ID:', sub.policyId);
+          continue;
+        }
 
         seenKeys.add(key);
         if (pRef) seenPayRefs.add(pRef);
+        if (polKey) seenPolicyIds.add(polKey);
         dedupedLive.push(sub);
       }
 

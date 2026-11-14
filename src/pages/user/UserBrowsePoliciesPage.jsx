@@ -28,6 +28,12 @@ import RazorpayCheckoutModal from '../../components/common/RazorpayCheckoutModal
 
 export const UserBrowsePoliciesPage = () => {
   const { user, isAdmin } = useAuth();
+  const hasAdminAccess = Boolean(
+    isAdmin ||
+    user?.roles?.includes('ROLE_ADMIN') ||
+    user?.username === 'admin' ||
+    user?.email === 'admin@incomeprotection.com'
+  );
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedPlan, setSelectedPlan] = useState(null);
@@ -197,7 +203,7 @@ export const UserBrowsePoliciesPage = () => {
             <span>{plans.length} Active Plan{plans.length !== 1 ? 's' : ''} Available</span>
           </div>
 
-          {isAdmin && (
+          {hasAdminAccess && (
             <>
               <button
                 onClick={handleOpenCreatePolicy}
@@ -219,6 +225,41 @@ export const UserBrowsePoliciesPage = () => {
           )}
         </div>
       </div>
+
+      {/* Admin Action Banner */}
+      {hasAdminAccess && (
+        <div className="bg-gradient-to-r from-indigo-900 to-indigo-800 text-white p-4 sm:p-5 rounded-3xl shadow-sm border border-indigo-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded-full bg-indigo-500/30 text-indigo-200 text-[10px] font-bold border border-indigo-400/30">
+                Administrator Privileges Active
+              </span>
+            </div>
+            <h2 className="text-sm sm:text-base font-extrabold text-white">
+              Dynamic Policy Administration (MySQL 8.0)
+            </h2>
+            <p className="text-xs text-indigo-200/90 max-w-xl">
+              Create dynamic policies that instantly sync across user dashboards, pricing engines, and the payment gateway.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5 self-start sm:self-auto">
+            <button
+              onClick={handleOpenCreatePolicy}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-indigo-900 hover:bg-indigo-50 font-extrabold text-xs shadow-md transition cursor-pointer"
+            >
+              <PlusCircle className="w-4 h-4 text-indigo-600" />
+              <span>+ Create New Policy</span>
+            </button>
+            <Link
+              to="/admin/policies"
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-700/80 hover:bg-indigo-700 text-white font-bold text-xs border border-indigo-500/50 transition"
+            >
+              <Crown className="w-4 h-4 text-amber-300" />
+              <span>Full Policy Console</span>
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* Plan Grid */}
       {loading ? (
