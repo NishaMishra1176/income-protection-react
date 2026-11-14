@@ -69,9 +69,8 @@ export const RazorpayCheckoutModal = ({
   const [isBackendConnected, setIsBackendConnected] = useState(false);
   const [isOrderInitializing, setIsOrderInitializing] = useState(false);
 
-  // Deduplication refs to prevent double order generation and double callback execution
-  const orderInitPromiseRef = React.useRef(null);
-  const initializedPlanRef = React.useRef(null);
+  // Single-submission locks to guarantee only one order and one callback
+  const isSubmittingRef = React.useRef(false);
   const hasTriggeredSuccessRef = React.useRef(false);
 
   useEffect(() => {
@@ -79,87 +78,42 @@ export const RazorpayCheckoutModal = ({
   }, [plan]);
 
   useEffect(() => {
-    let isMounted = true;
-    if (isOpen && activePlan) {
+    if (isOpen) {
       setFlowState('input');
       setProcessingStatus('');
       setPaymentResult(null);
       hasTriggeredSuccessRef.current = false;
-
-      const planKey = `${activePlan.id || activePlan.policyId}-${activePlan.monthlyPremium}`;
-      if (initializedPlanRef.current === planKey && razorpayOrderId) {
-        // Order already initialized for this plan in this session
-        setIsOrderInitializing(false);
-        return;
-      }
-
-      setIsOrderInitializing(true);
-      const premiumAmount = Number(activePlan.monthlyPremium) || 299;
-
-      // Call live Payment Service (:8085 via API Gateway :8080) to create Razorpay Order
-      const initPromise = paymentApi.createOrder({
-        userId: user?.id || user?.userId || 27,
-        policyId: activePlan.policyId || activePlan.id || 1,
-        subscriptionId: activePlan.subscriptionId || (activePlan.subscriptionNumber ? activePlan.id : null),
-        amount: premiumAmount,
-        currency: 'INR',
-        description: activePlan.description || `Monthly Premium for ${activePlan.name || activePlan.policyName || 'Insurance Plan'}${activePlan.subscriptionNumber ? ` (${activePlan.subscriptionNumber})` : ''}`,
-      }).then((res) => {
-        const orderId = res?.razorpayOrderId || res?.data?.razorpayOrderId || res?.orderId || res?.data?.orderId;
-        const keyId = res?.razorpayKeyId || res?.data?.razorpayKeyId || res?.keyId || res?.data?.keyId;
-        if (isMounted && orderId) {
-          setRazorpayOrderId(orderId);
-          setRazorpayKeyId(keyId || 'rzp_test_TyvjLWNs5dv96h');
-          setIsBackendConnected(true);
-          initializedPlanRef.current = planKey;
-        }
-        return { orderId, keyId };
-      }).catch((err) => {
-        console.warn('[PaymentGateway] Order init notice:', err);
-        if (isMounted) {
-          setRazorpayOrderId('');
-          setIsBackendConnected(false);
-        }
-        return null;
-      }).finally(() => {
-        if (isMounted) setIsOrderInitializing(false);
-      });
-
-      orderInitPromiseRef.current = initPromise;
-    } else if (!isOpen) {
-      initializedPlanRef.current = null;
-      orderInitPromiseRef.current = null;
+      isSubmittingRef.current = false;
+      setIsOrderInitializing(false);
+    } else {
       setRazorpayOrderId('');
       hasTriggeredSuccessRef.current = false;
+      isSubmittingRef.current = false;
+      setIsOrderInitializing(false);
     }
-    return () => { isMounted = false; };
-  }, [isOpen, activePlan?.id, activePlan?.monthlyPremium, user?.id]);
+  }, [isOpen]);
 
   if (!isOpen || !activePlan) return null;
 
   const amount = Number(activePlan.monthlyPremium) || 299;
 
   const handleRealRazorpayCheckout = async () => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setIsOrderInitializing(true);
+
     const isLoaded = await loadRazorpayScript();
     if (!isLoaded || !window.Razorpay) {
       console.warn('Razorpay SDK failed to load, falling back to simulator');
       setIsOrderInitializing(false);
+      isSubmittingRef.current = false;
       handleSimulatePayment();
       return;
     }
 
-    // Ensure order is created on backend without duplicating
+    // Ensure order is created on backend exactly once
     let orderIdToUse = razorpayOrderId;
     let keyIdToUse = razorpayKeyId;
-
-    if (!orderIdToUse && orderInitPromiseRef.current) {
-      const initResult = await orderInitPromiseRef.current;
-      if (initResult?.orderId) {
-        orderIdToUse = initResult.orderId;
-        keyIdToUse = initResult.keyId || keyIdToUse;
-      }
-    }
 
     if (!orderIdToUse) {
       try {
@@ -169,10 +123,10 @@ export const RazorpayCheckoutModal = ({
           subscriptionId: activePlan.subscriptionId || (activePlan.subscriptionNumber ? activePlan.id : null),
           amount: amount,
           currency: 'INR',
-          description: activePlan.description || `Monthly Premium for ${activePlan.name || activePlan.policyName || 'Insurance Plan'}`,
+          description: activePlan.description || `Monthly Premium for ${activePlan.name || activePlan.policyName || 'Insurance Plan'}${activePlan.subscriptionNumber ? ` (${activePlan.subscriptionNumber})` : ''}`,
         });
-        const fetchedOrderId = orderRes?.orderId || orderRes?.razorpayOrderId;
-        const fetchedKeyId = orderRes?.razorpayKeyId || orderRes?.keyId;
+        const fetchedOrderId = orderRes?.orderId || orderRes?.razorpayOrderId || orderRes?.data?.orderId;
+        const fetchedKeyId = orderRes?.razorpayKeyId || orderRes?.keyId || orderRes?.data?.razorpayKeyId;
         if (fetchedOrderId) {
           orderIdToUse = fetchedOrderId;
           setRazorpayOrderId(fetchedOrderId);
@@ -183,8 +137,9 @@ export const RazorpayCheckoutModal = ({
           setRazorpayKeyId(fetchedKeyId);
         }
       } catch (err) {
-        console.warn('Order creation fallback in modal:', err);
+        console.warn('Order creation notice:', err);
         setIsOrderInitializing(false);
+        isSubmittingRef.current = false;
         alert('Could not establish connection to Payment Service (Port 8085 via Gateway 8080).\n\nPlease verify services are running or use "Simulate Offline Payment".');
         return;
       }
@@ -193,6 +148,7 @@ export const RazorpayCheckoutModal = ({
     setIsOrderInitializing(false);
 
     if (!orderIdToUse) {
+      isSubmittingRef.current = false;
       alert('Could not initialize Razorpay Order ID. Please use "Simulate Offline Payment".');
       return;
     }
@@ -263,6 +219,8 @@ export const RazorpayCheckoutModal = ({
       modal: {
         ondismiss: function () {
           console.log('Razorpay checkout modal dismissed by user');
+          setIsOrderInitializing(false);
+          isSubmittingRef.current = false;
           if (orderIdToUse) {
             paymentApi.recordFailure(orderIdToUse, 'User dismissed Razorpay checkout').catch(() => {});
           }
@@ -274,6 +232,8 @@ export const RazorpayCheckoutModal = ({
       const rzp = new window.Razorpay(options);
       rzp.on('payment.failed', function (resp) {
         console.error('Razorpay payment failed:', resp.error);
+        setIsOrderInitializing(false);
+        isSubmittingRef.current = false;
         if (orderIdToUse) {
           paymentApi.recordFailure(orderIdToUse, resp.error?.description || 'Payment Failed').catch(() => {});
         }
@@ -281,15 +241,37 @@ export const RazorpayCheckoutModal = ({
       rzp.open();
     } catch (e) {
       console.error('Failed to open Razorpay checkout modal:', e);
+      setIsOrderInitializing(false);
+      isSubmittingRef.current = false;
       handleSimulatePayment();
     }
   };
 
-  const handleSimulatePayment = () => {
-    if (hasTriggeredSuccessRef.current) return;
+  const handleSimulatePayment = async () => {
+    if (isSubmittingRef.current || hasTriggeredSuccessRef.current) return;
+    isSubmittingRef.current = true;
     hasTriggeredSuccessRef.current = true;
     setFlowState('processing');
     setProcessingStatus('Connecting to Razorpay secure gateway...');
+
+    let activeOrderId = razorpayOrderId;
+    if (!activeOrderId) {
+      try {
+        const orderRes = await paymentApi.createOrder({
+          userId: user?.id || user?.userId || 27,
+          policyId: activePlan.policyId || activePlan.id || 1,
+          subscriptionId: activePlan.subscriptionId || (activePlan.subscriptionNumber ? activePlan.id : null),
+          amount: amount,
+          currency: 'INR',
+          description: activePlan.description || `Monthly Premium for ${activePlan.name || activePlan.policyName || 'Insurance Plan'}${activePlan.subscriptionNumber ? ` (${activePlan.subscriptionNumber})` : ''}`,
+        });
+        activeOrderId = orderRes?.orderId || orderRes?.razorpayOrderId || orderRes?.data?.orderId;
+        if (activeOrderId) setRazorpayOrderId(activeOrderId);
+      } catch (e) {
+        console.warn('Simulation order creation notice:', e);
+      }
+    }
+    activeOrderId = activeOrderId || `order_${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
 
     setTimeout(() => {
       setProcessingStatus('Authorizing payment with issuing bank...');
@@ -301,7 +283,6 @@ export const RazorpayCheckoutModal = ({
 
     setTimeout(async () => {
       const generatedPayId = `pay_${Math.random().toString(36).substring(2, 14)}`;
-      const activeOrderId = razorpayOrderId || `order_${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
       const methodLabel = method === 'upi' ? `UPI (${upiOption === 'qr' ? 'Instant QR' : upiId})` : method === 'card' ? `Credit Card (*${cardDetails.number.slice(-4)})` : `Netbanking (${selectedBank})`;
 
       let backendConfirmed = false;
