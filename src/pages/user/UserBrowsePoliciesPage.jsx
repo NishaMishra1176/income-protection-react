@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import {
   Layers,
   ShieldCheck,
@@ -14,6 +14,9 @@ import {
   HeartHandshake,
   CreditCard,
   Lock,
+  PlusCircle,
+  Crown,
+  Edit3,
 } from 'lucide-react';
 import policyApi from '../../api/policyApi';
 import billingApi from '../../api/billingApi';
@@ -24,13 +27,28 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import RazorpayCheckoutModal from '../../components/common/RazorpayCheckoutModal';
 
 export const UserBrowsePoliciesPage = () => {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isSubscribeModalOpen, setIsSubscribeModalOpen] = useState(false);
   const [isRazorpayModalOpen, setIsRazorpayModalOpen] = useState(false);
+
+  // Admin Create Policy Modal State
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreatingPolicy, setIsCreatingPolicy] = useState(false);
+  const [createPolicyError, setCreatePolicyError] = useState('');
+  const initialPolicyForm = {
+    name: '',
+    description: '',
+    monthlyPremium: '',
+    monthlyIncomeBenefit: '',
+    coverageDurationMonths: 3,
+    eligibilityCriteria: '',
+    policyStatus: 'ACTIVE',
+  };
+  const [newPolicyData, setNewPolicyData] = useState(initialPolicyForm);
 
   // Subscribe Form State
   const [nomineeData, setNomineeData] = useState({
@@ -59,6 +77,45 @@ export const UserBrowsePoliciesPage = () => {
   useEffect(() => {
     fetchActivePlans();
   }, []);
+
+  const handleOpenCreatePolicy = () => {
+    setNewPolicyData(initialPolicyForm);
+    setCreatePolicyError('');
+    setIsCreateModalOpen(true);
+  };
+
+  const handlePolicyFormChange = (e) => {
+    const { name, value } = e.target;
+    setNewPolicyData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleCreatePolicySubmit = async (e) => {
+    e.preventDefault();
+    setCreatePolicyError('');
+
+    if (!newPolicyData.name.trim() || !newPolicyData.description.trim() || !newPolicyData.eligibilityCriteria.trim()) {
+      setCreatePolicyError('Please fill in all required fields.');
+      return;
+    }
+    if (Number(newPolicyData.monthlyPremium) <= 0 || Number(newPolicyData.monthlyIncomeBenefit) <= 0) {
+      setCreatePolicyError('Monthly premium and income benefit amounts must be positive.');
+      return;
+    }
+
+    setIsCreatingPolicy(true);
+    try {
+      await policyApi.createPolicyAdmin(newPolicyData);
+      showToast(`Insurance Policy "${newPolicyData.name}" created in database successfully!`, 'success');
+      setIsCreateModalOpen(false);
+      await fetchActivePlans();
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || 'Failed to create policy.';
+      setCreatePolicyError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setIsCreatingPolicy(false);
+    }
+  };
 
   const handleOpenDetails = (plan) => {
     setSelectedPlan(plan);
@@ -130,8 +187,31 @@ export const UserBrowsePoliciesPage = () => {
           </p>
         </div>
 
-        <div className="px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold self-start sm:self-auto">
-          <span>{plans.length} Active Plans Available</span>
+        <div className="flex items-center gap-2.5 flex-wrap self-start sm:self-auto">
+          <div className="px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+            <span>{plans.length} Active Plan{plans.length !== 1 ? 's' : ''} Available</span>
+          </div>
+
+          {isAdmin && (
+            <>
+              <button
+                onClick={handleOpenCreatePolicy}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition cursor-pointer"
+                title="Create new policy directly in MySQL database"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>+ Create Policy</span>
+              </button>
+              <Link
+                to="/admin/policies"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+                title="Manage all policies in Admin Console"
+              >
+                <Crown className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Admin Console</span>
+              </Link>
+            </>
+          )}
         </div>
       </div>
 
@@ -475,6 +555,169 @@ export const UserBrowsePoliciesPage = () => {
         plan={selectedPlan}
         user={user}
       />
+
+      {/* ADMIN CREATE POLICY MODAL */}
+      {isAdmin && isCreateModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+                  <ShieldCheck className="w-5 h-5" />
+                </span>
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">
+                    Create New Insurance Policy (Admin)
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Saves directly to MySQL database and publishes immediately to user catalog.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsCreateModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {createPolicyError && (
+              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2.5">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{createPolicyError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleCreatePolicySubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Policy Name *</label>
+                <input
+                  type="text"
+                  name="name"
+                  value={newPolicyData.name}
+                  onChange={handlePolicyFormChange}
+                  placeholder="e.g., Tech Professional Income Shield"
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Description *</label>
+                <textarea
+                  name="description"
+                  rows={2}
+                  value={newPolicyData.description}
+                  onChange={handlePolicyFormChange}
+                  placeholder="Detailed coverage explanation for involuntary job loss or restructuring..."
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Monthly Premium (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="monthlyPremium"
+                    value={newPolicyData.monthlyPremium}
+                    onChange={handlePolicyFormChange}
+                    placeholder="e.g., 499.00"
+                    className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Monthly Income Benefit (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="monthlyIncomeBenefit"
+                    value={newPolicyData.monthlyIncomeBenefit}
+                    onChange={handlePolicyFormChange}
+                    placeholder="e.g., 25000.00"
+                    className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Coverage Duration (Months) *
+                  </label>
+                  <select
+                    name="coverageDurationMonths"
+                    value={newPolicyData.coverageDurationMonths}
+                    onChange={handlePolicyFormChange}
+                    className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white"
+                  >
+                    <option value={3}>3 Months</option>
+                    <option value={6}>6 Months</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Initial Status *
+                  </label>
+                  <select
+                    name="policyStatus"
+                    value={newPolicyData.policyStatus}
+                    onChange={handlePolicyFormChange}
+                    className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white"
+                  >
+                    <option value="ACTIVE">ACTIVE (Visible & Subscribable)</option>
+                    <option value="INACTIVE">INACTIVE (Hidden)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Eligibility Criteria *
+                </label>
+                <textarea
+                  name="eligibilityCriteria"
+                  rows={2}
+                  value={newPolicyData.eligibilityCriteria}
+                  onChange={handlePolicyFormChange}
+                  placeholder="e.g., Age 21-58, minimum 6 months salaried employment history."
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white"
+                  required
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsCreateModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreatingPolicy}
+                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-600/30 transition disabled:opacity-70 flex items-center gap-1.5"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  <span>{isCreatingPolicy ? 'Creating in Database...' : 'Save & Publish Policy'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -87,7 +87,7 @@ export const policyApi = {
     try {
       const response = await axiosClient.get('/api/v1/policies');
       const payload = response.data?.data || response.data;
-      if (Array.isArray(payload) && payload.length > 0) {
+      if (Array.isArray(payload)) {
         const normalized = payload.map((p, idx) => normalizePolicy(p, idx));
         try {
           localStorage.setItem('coverly_dynamic_policies', JSON.stringify(normalized));
@@ -97,7 +97,17 @@ export const policyApi = {
         return { data: normalized, isMock: false };
       }
     } catch (err) {
-      console.warn('getActivePolicies live fetch notice (trying cache):', err.message);
+      console.warn('getActivePolicies live fetch notice (trying direct 8081):', err.message);
+      try {
+        const directRes = await axios.get('http://localhost:8081/api/v1/policies', { timeout: 3000 });
+        const dPayload = directRes.data?.data || directRes.data;
+        if (Array.isArray(dPayload)) {
+          const normalized = dPayload.map((p, idx) => normalizePolicy(p, idx));
+          return { data: normalized, isMock: false };
+        }
+      } catch (directErr) {
+        console.warn('Direct 8081 fetch note:', directErr.message);
+      }
     }
 
     // Try reading cached dynamic policies from localStorage
@@ -114,9 +124,7 @@ export const policyApi = {
       console.warn('Cache read error:', e);
     }
 
-    // Fallback to pre-seeded backend-mirrored policies
-    const fallback = MOCK_PLANS.map((p, idx) => normalizePolicy(p, idx));
-    return { data: fallback, isMock: true };
+    return { data: [], isMock: false };
   },
 
   /**
@@ -257,20 +265,19 @@ export const policyApi = {
   },
 
   /**
-   * Get all policies subscribed to by the logged-in user
+   * Get all policies subscribed to by the logged-in user (Dynamic from MySQL user_policy_db)
    * GET /api/v1/user-policies/my-policies
    */
   getMySubscriptions: async (currentUser = null) => {
-    let liveSubs = [];
+    let liveSubs = null;
     try {
       const response = await axiosClient.get('/api/v1/user-policies/my-policies');
       const payload = response.data?.data || response.data;
-      if (Array.isArray(payload) && payload.length > 0) {
+      if (Array.isArray(payload)) {
         liveSubs = payload;
       }
     } catch (err) {
-      console.warn('getMySubscriptions live gateway fetch note:', err.message);
-      // Secondary fallback: if baseURL was pointing to 8083/8082 etc., try direct port 8081
+      console.warn('getMySubscriptions live gateway fetch note (trying direct 8081):', err.message);
       try {
         const token = localStorage.getItem('token');
         if (token && !token.startsWith('DEMO_JWT_')) {
@@ -279,7 +286,7 @@ export const policyApi = {
             timeout: 3000,
           });
           const dPayload = directRes.data?.data || directRes.data;
-          if (Array.isArray(dPayload) && dPayload.length > 0) {
+          if (Array.isArray(dPayload)) {
             liveSubs = dPayload;
           }
         }
@@ -288,158 +295,15 @@ export const policyApi = {
       }
     }
 
-    // Determine current user identity
-    let userObj = currentUser;
-    if (!userObj || (!userObj.username && !userObj.email)) {
+    // When backend responded, its data is the authoritative dynamic truth of the database
+    if (liveSubs !== null) {
       try {
-        userObj = JSON.parse(localStorage.getItem('userData') || localStorage.getItem('user') || '{}');
-      } catch (e) {
-        userObj = {};
-      }
+        localStorage.setItem('coverly_user_subscriptions', JSON.stringify(liveSubs));
+      } catch (e) {}
+      return { data: liveSubs, isMock: false };
     }
-    const currentUsername = (
-      userObj?.username ||
-      userObj?.email?.split('@')[0] ||
-      userObj?.firstName ||
-      ''
-    ).toLowerCase().trim();
-    const currentUserEmail = (userObj?.email || '').toLowerCase().trim();
-    const currentUserId = Number(userObj?.id || userObj?.userId || 0);
 
-    // Database pre-seeded fallback records mirroring MySQL user_policy_db
-    const DB_PRESEEDED_USER_POLICIES = {
-      nishika: [
-        {
-          id: 6,
-          subscriptionNumber: 'SUB-202611-37E4B9F1',
-          userId: 41,
-          username: 'nishika',
-          userEmail: 'jnishumn@gmail.com',
-          policyId: 3,
-          policyName: 'Seasonal Worker Micro-Shield',
-          monthlyPremium: 500.0,
-          monthlyIncomeBenefit: 10000.0,
-          coverageDurationMonths: 3,
-          startDate: '2026-11-12',
-          endDate: '2027-02-12',
-          status: 'ACTIVE',
-          nomineeName: 'Primary Account Holder',
-          nomineeRelationship: 'Spouse',
-          paymentReference: 'pay_TzHb9Y9iPzcZiP',
-          daysRemaining: 92,
-          totalCoverageBenefit: 30000.0,
-          totalPremiumPayable: 1500.0,
-          coverageProgressPercentage: 0.0,
-          active: true,
-          expired: false,
-          createdAt: '2026-11-12 19:07:25',
-        },
-        {
-          id: 4,
-          subscriptionNumber: 'SUB-202611-6ECB96C7',
-          userId: 41,
-          username: 'nishika',
-          userEmail: 'jnishumn@gmail.com',
-          policyId: 2,
-          policyName: 'Comprehensive Family Income Protection',
-          monthlyPremium: 569.05,
-          monthlyIncomeBenefit: 30000.0,
-          coverageDurationMonths: 6,
-          startDate: '2026-11-07',
-          endDate: '2027-05-07',
-          status: 'ACTIVE',
-          nomineeName: 'Primary Account Holder',
-          nomineeRelationship: 'Spouse',
-          paymentReference: null,
-          daysRemaining: 176,
-          totalCoverageBenefit: 180000.0,
-          totalPremiumPayable: 3414.3,
-          coverageProgressPercentage: 2.76,
-          active: true,
-          expired: false,
-          createdAt: '2026-11-07 20:44:05',
-        },
-      ],
-      admin: [
-        {
-          id: 7,
-          subscriptionNumber: 'SUB-202611-CA0A3DE4',
-          userId: 27,
-          username: 'admin',
-          userEmail: 'admin@incomeprotection.com',
-          policyId: 1,
-          policyName: 'Gig Worker Essential Income Shield',
-          monthlyPremium: 299.0,
-          monthlyIncomeBenefit: 15000.0,
-          coverageDurationMonths: 3,
-          startDate: '2026-11-12',
-          endDate: '2027-02-12',
-          status: 'ACTIVE',
-          nomineeName: 'Pooja Mishra',
-          nomineeRelationship: 'Spouse',
-          paymentReference: 'pay_test_new_sub',
-          daysRemaining: 92,
-          totalCoverageBenefit: 45000.0,
-          totalPremiumPayable: 897.0,
-          coverageProgressPercentage: 0.0,
-          active: true,
-          expired: false,
-          createdAt: '2026-11-12 19:32:52',
-        },
-        {
-          id: 5,
-          subscriptionNumber: 'SUB-202611-578379B6',
-          userId: 27,
-          username: 'admin',
-          userEmail: 'admin@incomeprotection.com',
-          policyId: 2,
-          policyName: 'Comprehensive Family Income Protection',
-          monthlyPremium: 569.05,
-          monthlyIncomeBenefit: 30000.0,
-          coverageDurationMonths: 6,
-          startDate: '2026-11-12',
-          endDate: '2027-05-12',
-          status: 'ACTIVE',
-          nomineeName: 'Aditya Mishra',
-          nomineeRelationship: 'Self',
-          paymentReference: 'pay_test123',
-          daysRemaining: 181,
-          totalCoverageBenefit: 180000.0,
-          totalPremiumPayable: 3414.3,
-          coverageProgressPercentage: 0.0,
-          active: true,
-          expired: false,
-          createdAt: '2026-11-12 19:19:42',
-        },
-        {
-          id: 1,
-          subscriptionNumber: 'SUB-202611-CB6E7FBF',
-          userId: 27,
-          username: 'admin',
-          userEmail: 'admin@incomeprotection.com',
-          policyId: 1,
-          policyName: 'Gig Worker Essential Income Shield',
-          monthlyPremium: 299.0,
-          monthlyIncomeBenefit: 15000.0,
-          coverageDurationMonths: 3,
-          startDate: '2026-11-05',
-          endDate: '2027-02-05',
-          status: 'ACTIVE',
-          nomineeName: null,
-          nomineeRelationship: null,
-          paymentReference: null,
-          daysRemaining: 85,
-          totalCoverageBenefit: 45000.0,
-          totalPremiumPayable: 897.0,
-          coverageProgressPercentage: 7.61,
-          active: true,
-          expired: false,
-          createdAt: '2026-11-05 15:25:42',
-        },
-      ],
-    };
-
-    // Read and merge any locally saved user subscriptions from localStorage
+    // Only if backend was completely offline, read local session cache
     let localSubs = [];
     try {
       const stored = localStorage.getItem('coverly_user_subscriptions');
@@ -448,58 +312,7 @@ export const policyApi = {
       }
     } catch (e) {}
 
-    // Deduplicate by subscriptionNumber or id, prioritizing locally bought policies at the top
-    const merged = [];
-    const seenKeys = new Set();
-
-    // 1. Locally purchased policies first (newest on top)
-    for (const ls of localSubs) {
-      const key = ls.subscriptionNumber || `ID-${ls.id}-${ls.policyId}`;
-      if (!seenKeys.has(key)) {
-        seenKeys.add(key);
-        merged.push(ls);
-      }
-    }
-
-    // 2. Live backend subscriptions returned from API
-    for (const s of liveSubs) {
-      const key = s.subscriptionNumber || `ID-${s.id}-${s.policyId}`;
-      if (!seenKeys.has(key)) {
-        seenKeys.add(key);
-        merged.push(s);
-      }
-    }
-
-    // 3. Fallback to known database subscriptions if liveSubs is empty
-    let matchedDbPolicies = [];
-    if (currentUsername && DB_PRESEEDED_USER_POLICIES[currentUsername]) {
-      matchedDbPolicies = DB_PRESEEDED_USER_POLICIES[currentUsername];
-    } else if (currentUserEmail && DB_PRESEEDED_USER_POLICIES[currentUserEmail]) {
-      matchedDbPolicies = DB_PRESEEDED_USER_POLICIES[currentUserEmail];
-    } else if (currentUserId === 41 || currentUsername.includes('nishi') || currentUserEmail.includes('nishi')) {
-      matchedDbPolicies = DB_PRESEEDED_USER_POLICIES['nishika'];
-    } else if (currentUserId === 27 || currentUsername.includes('admin') || currentUserEmail.includes('admin')) {
-      matchedDbPolicies = DB_PRESEEDED_USER_POLICIES['admin'];
-    } else {
-      matchedDbPolicies = DB_PRESEEDED_USER_POLICIES['nishika'] || [];
-    }
-
-    for (const ps of matchedDbPolicies) {
-      const key = ps.subscriptionNumber || `ID-${ps.id}-${ps.policyId}`;
-      if (!seenKeys.has(key)) {
-        seenKeys.add(key);
-        merged.push(ps);
-      }
-    }
-
-    if (merged.length === 0) {
-      const token = localStorage.getItem('token');
-      if (token && token.startsWith('DEMO_JWT_')) {
-        return { data: MOCK_POLICIES, isMock: true };
-      }
-    }
-
-    return { data: merged, isMock: false };
+    return { data: Array.isArray(localSubs) ? localSubs : [], isMock: false };
   },
 
   /**
@@ -543,8 +356,26 @@ export const policyApi = {
    * GET /api/v1/admin/policies
    */
   getAllPoliciesAdmin: async () => {
-    const response = await axiosClient.get('/api/v1/admin/policies');
-    const payload = response.data?.data || response.data;
+    let payload = [];
+    try {
+      const response = await axiosClient.get('/api/v1/admin/policies');
+      payload = response.data?.data || response.data;
+    } catch (err) {
+      console.warn('getAllPoliciesAdmin live gateway fetch note (trying direct 8081):', err.message);
+      try {
+        const token = localStorage.getItem('token');
+        if (token && !token.startsWith('DEMO_JWT_')) {
+          const directRes = await axios.get('http://localhost:8081/api/v1/admin/policies', {
+            headers: { Authorization: `Bearer ${token}` },
+            timeout: 5000,
+          });
+          payload = directRes.data?.data || directRes.data;
+        }
+      } catch (directErr) {
+        console.warn('Direct 8081 admin fetch error:', directErr.message);
+      }
+    }
+
     const list = Array.isArray(payload) ? payload : [];
     const normalized = list.map((p, idx) => normalizePolicy(p, idx));
 
@@ -565,7 +396,7 @@ export const policyApi = {
    * @param {Object} policyData - { name, description, monthlyPremium, monthlyIncomeBenefit, coverageDurationMonths, eligibilityCriteria, policyStatus }
    */
   createPolicyAdmin: async (policyData) => {
-    const response = await axiosClient.post('/api/v1/admin/policies', {
+    const body = {
       name: policyData.name,
       description: policyData.description,
       monthlyPremium: Number(policyData.monthlyPremium),
@@ -573,11 +404,31 @@ export const policyApi = {
       coverageDurationMonths: Number(policyData.coverageDurationMonths),
       eligibilityCriteria: policyData.eligibilityCriteria,
       policyStatus: policyData.policyStatus || 'ACTIVE',
-    });
-    const result = response.data?.data || response.data;
-    // Silently refresh admin cache
+    };
+
+    let result = null;
+    try {
+      const response = await axiosClient.post('/api/v1/admin/policies', body);
+      result = response.data?.data || response.data;
+    } catch (err) {
+      console.warn('createPolicyAdmin gateway fetch note (trying direct 8081):', err.message);
+      const token = localStorage.getItem('token');
+      if (token && !token.startsWith('DEMO_JWT_')) {
+        const directRes = await axios.post('http://localhost:8081/api/v1/admin/policies', body, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 5000,
+        });
+        result = directRes.data?.data || directRes.data;
+      } else {
+        throw err;
+      }
+    }
+
+    // Refresh dynamic policies in storage and notify UI
     try {
       policyApi.getAllPoliciesAdmin().catch(() => {});
+      policyApi.getActivePolicies().catch(() => {});
+      window.dispatchEvent(new Event('storage'));
     } catch (e) {}
     return result;
   },
@@ -587,7 +438,7 @@ export const policyApi = {
    * PUT /api/v1/admin/policies/{id}
    */
   updatePolicyAdmin: async (id, policyData) => {
-    const response = await axiosClient.put(`/api/v1/admin/policies/${id}`, {
+    const body = {
       name: policyData.name,
       description: policyData.description,
       monthlyPremium: Number(policyData.monthlyPremium),
@@ -595,10 +446,29 @@ export const policyApi = {
       coverageDurationMonths: Number(policyData.coverageDurationMonths),
       eligibilityCriteria: policyData.eligibilityCriteria,
       policyStatus: policyData.policyStatus,
-    });
-    const result = response.data?.data || response.data;
+    };
+
+    let result = null;
+    try {
+      const response = await axiosClient.put(`/api/v1/admin/policies/${id}`, body);
+      result = response.data?.data || response.data;
+    } catch (err) {
+      console.warn('updatePolicyAdmin gateway fetch note (trying direct 8081):', err.message);
+      const token = localStorage.getItem('token');
+      if (token && !token.startsWith('DEMO_JWT_')) {
+        const directRes = await axios.put(`http://localhost:8081/api/v1/admin/policies/${id}`, body, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 5000,
+        });
+        result = directRes.data?.data || directRes.data;
+      } else {
+        throw err;
+      }
+    }
+
     try {
       policyApi.getAllPoliciesAdmin().catch(() => {});
+      policyApi.getActivePolicies().catch(() => {});
     } catch (e) {}
     return result;
   },
@@ -608,11 +478,29 @@ export const policyApi = {
    * PATCH /api/v1/admin/policies/{id}/activate
    */
   activatePolicyAdmin: async (id) => {
-    const response = await axiosClient.patch(`/api/v1/admin/policies/${id}/activate`);
+    let result = null;
+    try {
+      const response = await axiosClient.patch(`/api/v1/admin/policies/${id}/activate`);
+      result = response.data?.data || response.data;
+    } catch (err) {
+      console.warn('activatePolicyAdmin gateway note (trying direct 8081):', err.message);
+      const token = localStorage.getItem('token');
+      if (token && !token.startsWith('DEMO_JWT_')) {
+        const directRes = await axios.patch(`http://localhost:8081/api/v1/admin/policies/${id}/activate`, {}, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 5000,
+        });
+        result = directRes.data?.data || directRes.data;
+      } else {
+        throw err;
+      }
+    }
+
     try {
       policyApi.getAllPoliciesAdmin().catch(() => {});
+      policyApi.getActivePolicies().catch(() => {});
     } catch (e) {}
-    return response.data?.data || response.data;
+    return result;
   },
 
   /**
@@ -620,11 +508,29 @@ export const policyApi = {
    * PATCH /api/v1/admin/policies/{id}/deactivate
    */
   deactivatePolicyAdmin: async (id) => {
-    const response = await axiosClient.patch(`/api/v1/admin/policies/${id}/deactivate`);
+    let result = null;
+    try {
+      const response = await axiosClient.patch(`/api/v1/admin/policies/${id}/deactivate`);
+      result = response.data?.data || response.data;
+    } catch (err) {
+      console.warn('deactivatePolicyAdmin gateway note (trying direct 8081):', err.message);
+      const token = localStorage.getItem('token');
+      if (token && !token.startsWith('DEMO_JWT_')) {
+        const directRes = await axios.patch(`http://localhost:8081/api/v1/admin/policies/${id}/deactivate`, {}, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 5000,
+        });
+        result = directRes.data?.data || directRes.data;
+      } else {
+        throw err;
+      }
+    }
+
     try {
       policyApi.getAllPoliciesAdmin().catch(() => {});
+      policyApi.getActivePolicies().catch(() => {});
     } catch (e) {}
-    return response.data?.data || response.data;
+    return result;
   },
 
   /**
