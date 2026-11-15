@@ -9,6 +9,7 @@ import {
   Calculator,
   CreditCard,
   User,
+  Headset,
   LogOut,
   X,
   ExternalLink,
@@ -32,6 +33,7 @@ export const UserSidebar = ({ mobileOpen, setMobileOpen }) => {
     { label: 'My Claims', path: '/user/claims', icon: Clock },
     { label: 'Premium Calculator', path: '/user/calculator', icon: Calculator },
     { label: 'Billing & Payments', path: '/user/billing', icon: CreditCard },
+    { label: 'Customer Support', path: '/user/support', icon: Headset },
     { label: 'My Profile', path: '/user/profile', icon: User },
   ];
 

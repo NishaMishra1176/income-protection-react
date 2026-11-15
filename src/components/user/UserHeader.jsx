@@ -22,6 +22,7 @@ export const UserHeader = ({ setMobileOpen }) => {
     '/user/submit-claim': 'File Income Loss Claim',
     '/user/calculator': 'Premium Calculator',
     '/user/billing': 'Billing & Payment Ledger',
+    '/user/support': 'Customer Support',
     '/user/profile': 'Member Profile & Settings',
   };
 

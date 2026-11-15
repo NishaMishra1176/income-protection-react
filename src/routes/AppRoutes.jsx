@@ -32,6 +32,7 @@ import UserClaimsPage from '../pages/user/UserClaimsPage';
 import UserSubmitClaimPage from '../pages/user/UserSubmitClaimPage';
 import UserBillingPage from '../pages/user/UserBillingPage';
 import UserProfilePage from '../pages/user/UserProfilePage';
+import UserSupportPage from '../pages/user/UserSupportPage';
 
 export const AppRoutes = () => {
   return (
@@ -62,6 +63,7 @@ export const AppRoutes = () => {
       <Route path="/dashboard/submit-claim" element={<Navigate to="/user/submit-claim" replace />} />
       <Route path="/dashboard/payments" element={<Navigate to="/user/billing" replace />} />
       <Route path="/dashboard/calculator" element={<Navigate to="/user/calculator" replace />} />
+      <Route path="/dashboard/support" element={<Navigate to="/user/support" replace />} />
       <Route path="/dashboard/settings" element={<Navigate to="/user/profile" replace />} />
 
       {/* ========================================================
@@ -102,6 +104,7 @@ export const AppRoutes = () => {
         <Route path="submit-claim" element={<UserSubmitClaimPage />} />
         <Route path="calculator" element={<PremiumCalculatorPage />} />
         <Route path="billing" element={<UserBillingPage />} />
+        <Route path="support" element={<UserSupportPage />} />
         <Route path="profile" element={<UserProfilePage />} />
       </Route>
 
