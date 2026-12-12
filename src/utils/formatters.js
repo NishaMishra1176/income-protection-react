@@ -29,14 +29,48 @@ export const formatDate = (dateString) => {
 };
 
 export const getStatusBadgeClass = (status) => {
-  const s = (status || '').toLowerCase();
-  if (s.includes('active') || s.includes('approved') || s.includes('success') || s.includes('paid')) {
+  const s = (status || '').toUpperCase();
+  if (
+    s.includes('ACTIVE') ||
+    s.includes('APPROVED') ||
+    s.includes('SUCCESS') ||
+    s === 'PAID' ||
+    s === 'VERIFIED' ||
+    s === 'ELIGIBLE' ||
+    s === 'LOW' ||
+    s === 'RECOMMEND_APPROVAL'
+  ) {
     return 'bg-emerald-50 text-emerald-700 border-emerald-200';
   }
-  if (s.includes('review') || s.includes('pending') || s.includes('submitted') || s.includes('evaluat')) {
+  if (s === 'AI_ASSESSED') {
+    return 'bg-purple-50 text-purple-700 border-purple-200';
+  }
+  if (s === 'PAYMENT_PENDING') {
+    return 'bg-sky-50 text-sky-700 border-sky-200';
+  }
+  if (s === 'DOCUMENTS_REQUIRED' || s === 'REQUIRE_MORE_INFO' || s === 'CONDITIONAL' || s === 'MEDIUM') {
+    return 'bg-orange-50 text-orange-700 border-orange-200';
+  }
+  if (
+    s.includes('REVIEW') ||
+    s.includes('PENDING') ||
+    s.includes('SUBMITTED') ||
+    s.includes('EVALUAT') ||
+    s === 'MANUAL_INVESTIGATION'
+  ) {
     return 'bg-amber-50 text-amber-700 border-amber-200';
   }
-  if (s.includes('reject') || s.includes('failed') || s.includes('cancelled') || s.includes('lapsed')) {
+  if (
+    s.includes('REJECT') ||
+    s.includes('FAILED') ||
+    s.includes('CANCELLED') ||
+    s.includes('LAPSED') ||
+    s === 'SUSPICIOUS' ||
+    s === 'UNREADABLE' ||
+    s === 'INELIGIBLE' ||
+    s === 'HIGH' ||
+    s === 'RECOMMEND_REJECTION'
+  ) {
     return 'bg-rose-50 text-rose-700 border-rose-200';
   }
   return 'bg-slate-100 text-slate-700 border-slate-200';

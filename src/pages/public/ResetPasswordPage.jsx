@@ -87,40 +87,40 @@ export const ResetPasswordPage = () => {
   };
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-slate-50">
+    <div className="min-h-[calc(100vh-72px)] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-grid-slate">
       <div className="max-w-md w-full">
         {/* Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 mb-4">
-            <ShieldCheck className="w-8 h-8" />
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#0b1120] text-white shadow-lg shadow-slate-900/15 mb-4">
+            <ShieldCheck className="w-7 h-7 text-indigo-400" />
           </div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
             Create New Password
-          </h2>
-          <p className="text-xs text-slate-500 mt-1.5 max-w-sm mx-auto">
+          </h1>
+          <p className="text-sm text-slate-500 mt-2 max-w-sm mx-auto">
             Choose a strong password to protect your income protection account and policies.
           </p>
         </div>
 
         {/* Card */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 sm:p-8">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_16px_48px_-12px_rgba(15,23,42,0.1)] p-6 sm:p-8">
           {isVerifying ? (
             <div className="text-center py-8">
               <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-              <p className="text-xs text-slate-500">Verifying secure reset token...</p>
+              <p className="text-sm text-slate-500">Verifying secure reset token...</p>
             </div>
           ) : isSuccess ? (
             <div className="text-center py-6">
               <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-3">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-slate-900 mb-2">Password Reset Complete!</h3>
-              <p className="text-xs text-slate-600 mb-6 leading-relaxed">
-                Your password has been securely updated. You will be redirected to the sign-in page in a few seconds.
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Password Reset Complete</h3>
+              <p className="text-sm text-slate-600 mb-6 leading-relaxed">
+                Your password has been securely updated. You will be redirected to sign in shortly.
               </p>
               <Link
                 to="/login"
-                className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-600/20 inline-flex items-center justify-center gap-1.5 transition"
+                className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm inline-flex items-center justify-center gap-1.5 transition"
               >
                 Go to Login Now &rarr;
               </Link>
@@ -130,13 +130,13 @@ export const ResetPasswordPage = () => {
               <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3">
                 <AlertCircle className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-slate-900 mb-2">Invalid or Expired Link</h3>
-              <p className="text-xs text-slate-600 mb-6 leading-relaxed">
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Invalid or Expired Link</h3>
+              <p className="text-sm text-slate-600 mb-6 leading-relaxed">
                 {error || 'This password reset link is invalid, expired, or has already been used.'}
               </p>
               <Link
                 to="/forgot-password"
-                className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-600/20 inline-flex items-center justify-center gap-1.5 transition"
+                className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm inline-flex items-center justify-center gap-1.5 transition"
               >
                 Request a New Reset Link &rarr;
               </Link>
@@ -163,13 +163,13 @@ export const ResetPasswordPage = () => {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="At least 6 characters"
-                    className="w-full pl-10 pr-10 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition"
+                    className="w-full h-11 pl-10 pr-10 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:bg-white transition"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600"
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -189,7 +189,7 @@ export const ResetPasswordPage = () => {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter your new password"
-                    className="w-full pl-10 pr-10 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition"
+                    className="w-full h-11 pl-10 pr-10 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:bg-white transition"
                     required
                   />
                 </div>
@@ -198,7 +198,7 @@ export const ResetPasswordPage = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2 transition disabled:opacity-60"
+                className="w-full h-11 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm shadow-indigo-600/20 flex items-center justify-center gap-2 transition disabled:opacity-60 cursor-pointer"
               >
                 {isSubmitting ? (
                   <>
@@ -216,7 +216,7 @@ export const ResetPasswordPage = () => {
               <div className="pt-2 text-center">
                 <Link
                   to="/login"
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-800 transition"
+                  className="text-sm font-semibold text-slate-500 hover:text-slate-900 transition"
                 >
                   Return to Login
                 </Link>

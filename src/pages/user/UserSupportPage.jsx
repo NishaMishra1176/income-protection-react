@@ -18,20 +18,22 @@ import {
   Maximize2,
   Minimize2,
   Search,
-  CheckCircle2,
-  AlertCircle,
-  Zap,
+  Database,
+  Upload,
+  FileText,
+  ExternalLink,
 } from 'lucide-react';
 import chatbotApi from '../../api/chatbotApi';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
 
-const INITIAL_WELCOME_MESSAGE = {
+const buildInitialWelcome = (displayName = '') => ({
   id: 'welcome-msg',
   sender: 'ai',
-  text: 'Hello! Welcome to Income Protection. I am your AI Support Assistant. I can help you with your insurance policy, claims, monthly installments, and account queries. How can I assist you today?',
+  text: `${displayName ? `Hello **${displayName}**!` : 'Hello!'} Welcome to Income Protection. I am your personal AI Support Assistant. I can help you with your insurance policy, claims, monthly installments, and account queries. How can I assist you today?`,
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
   model: 'Income Protection AI Assistant',
-};
+});
 
 // 8 Mandatory FAQ questions & detailed verified answers
 const FAQ_ITEMS = [
@@ -165,15 +167,31 @@ const QUICK_SUGGESTIONS = [
 
 export const UserSupportPage = () => {
   const { user } = useAuth();
-  const [messages, setMessages] = useState([INITIAL_WELCOME_MESSAGE]);
+  const displayName = user?.firstName || user?.username || '';
+  const { showToast } = useNotification();
+  const [messages, setMessages] = useState(() => [buildInitialWelcome(displayName)]);
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [useRag, setUseRag] = useState(true);
   const [activeFaqId, setActiveFaqId] = useState(null);
   const [selectedFaqCategory, setSelectedFaqCategory] = useState('All');
   const [faqSearchQuery, setFaqSearchQuery] = useState('');
   const [backendOnline, setBackendOnline] = useState(null);
+  const [healthDetails, setHealthDetails] = useState(null);
   const [mobileTab, setMobileTab] = useState('chat'); // 'chat' or 'help'
+  const [leftSectionTab, setLeftSectionTab] = useState('faqs'); // 'faqs' or 'rag'
   const [isExpandedChat, setIsExpandedChat] = useState(false);
+
+  // RAG Document Knowledge Base State
+  const [ragDocs, setRagDocs] = useState([]);
+  const [ragCollectionInfo, setRagCollectionInfo] = useState(null);
+  const [loadingDocs, setLoadingDocs] = useState(false);
+  const [uploadingRagDoc, setUploadingRagDoc] = useState(false);
+  const [ragDocTitle, setRagDocTitle] = useState('');
+  const [ragDocCategory, setRagDocCategory] = useState('policy');
+  const [ragSearchQuery, setRagSearchQuery] = useState('');
+  const [ragSearchHits, setRagSearchHits] = useState([]);
+  const [searchingRag, setSearchingRag] = useState(false);
 
   const messagesEndRef = useRef(null);
   const chatInputRef = useRef(null);
@@ -187,16 +205,124 @@ export const UserSupportPage = () => {
     scrollToBottom();
   }, [messages, isTyping]);
 
-  // Check backend health on mount
+  const fetchRagDocuments = async () => {
+    setLoadingDocs(true);
+    try {
+      const data = await chatbotApi.listDocuments();
+      setRagDocs(Array.isArray(data?.documents) ? data.documents : []);
+      setRagCollectionInfo({
+        total: data?.total ?? 0,
+        storage_backend: data?.storage_backend,
+        collection_name: data?.collection_name,
+      });
+    } catch {
+      // ignore when unauthenticated or offline
+    } finally {
+      setLoadingDocs(false);
+    }
+  };
+
+  // Check backend health & load chat history on mount
   useEffect(() => {
     let mounted = true;
-    chatbotApi.checkHealth().then((isLive) => {
-      if (mounted) setBackendOnline(isLive);
+    chatbotApi.getDetailedHealth().then((info) => {
+      if (!mounted) return;
+      if (info && (info.status === 'healthy' || info.status === 'UP')) {
+        setBackendOnline(true);
+        setHealthDetails(info);
+      } else {
+        setBackendOnline(false);
+      }
     });
+
+    chatbotApi.getChatHistory(50).then((history) => {
+      if (!mounted || !Array.isArray(history) || history.length === 0) return;
+      const hydrated = [];
+      history
+        .slice()
+        .reverse()
+        .forEach((h) => {
+          const ts = h.created_at
+            ? new Date(h.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : '';
+          hydrated.push({
+            id: `hist-u-${h.id}`,
+            sender: 'user',
+            text: h.message,
+            timestamp: ts,
+          });
+          hydrated.push({
+            id: `hist-a-${h.id}`,
+            sender: 'ai',
+            text: h.response,
+            model: h.model || 'Gemini',
+            timestamp: ts,
+            sources: [],
+          });
+        });
+      setMessages([buildInitialWelcome(displayName), ...hydrated]);
+    });
+
+    fetchRagDocuments();
+
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [user]);
+
+  const handleUploadRagDocument = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    setUploadingRagDoc(true);
+    try {
+      const uploaded = await chatbotApi.uploadDocument(file, {
+        title: ragDocTitle.trim() || file.name,
+        category: ragDocCategory,
+        replaceExisting: true,
+      });
+      showToast(
+        `Indexed "${uploaded.title || uploaded.filename}" (${uploaded.chunk_count || 0} chunks) into RAG!`,
+        'success'
+      );
+      setRagDocTitle('');
+      await fetchRagDocuments();
+    } catch (err) {
+      showToast(
+        err.response?.data?.detail || err.response?.data?.message || 'Document upload failed.',
+        'error'
+      );
+    } finally {
+      setUploadingRagDoc(false);
+    }
+  };
+
+  const handleDeleteRagDocument = async (docId) => {
+    try {
+      await chatbotApi.deleteDocument(docId);
+      showToast('Document removed from RAG knowledge base.', 'info');
+      await fetchRagDocuments();
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Delete failed.', 'error');
+    }
+  };
+
+  const handleSearchRagDocuments = async (e) => {
+    e.preventDefault();
+    if (!ragSearchQuery.trim()) return;
+    setSearchingRag(true);
+    try {
+      const res = await chatbotApi.searchDocuments(ragSearchQuery.trim(), {
+        topK: 4,
+        scoreThreshold: 0.4,
+      });
+      setRagSearchHits(Array.isArray(res?.hits) ? res.hits : []);
+    } catch (err) {
+      showToast(err.response?.data?.detail || 'Semantic search failed.', 'error');
+    } finally {
+      setSearchingRag(false);
+    }
+  };
 
   // Send message handler
   const handleSendMessage = async (textToSend) => {
@@ -218,12 +344,14 @@ export const UserSupportPage = () => {
     setMobileTab('chat');
 
     try {
-      const response = await chatbotApi.sendMessage(query);
+      const response = await chatbotApi.sendMessage(query, { useRag, userName: displayName });
       const aiMessage = {
         id: `ai-${Date.now()}`,
         sender: 'ai',
         text: response.response,
         model: response.model,
+        rag_used: response.rag_used,
+        sources: response.sources || [],
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, aiMessage]);
@@ -263,7 +391,7 @@ export const UserSupportPage = () => {
 
   const handleClearChat = () => {
     if (window.confirm('Clear conversation history?')) {
-      setMessages([INITIAL_WELCOME_MESSAGE]);
+      setMessages([buildInitialWelcome(displayName)]);
       chatbotApi.clearChatHistory().catch(() => {});
     }
   };
@@ -471,18 +599,46 @@ export const UserSupportPage = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <div
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold ${
+              backendOnline
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                : 'bg-amber-50 border-amber-200 text-amber-700'
+            }`}
+          >
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              <span
+                className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                  backendOnline ? 'bg-emerald-400' : 'bg-amber-400'
+                }`}
+              />
+              <span
+                className={`relative inline-flex rounded-full h-2 w-2 ${
+                  backendOnline ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              />
             </span>
-            <span>Online Assistance (24/7)</span>
+            <span>
+              {backendOnline
+                ? `${healthDetails?.gemini_model || 'FastAPI AI'} (:8000) Live`
+                : 'Fallback Assistant'}
+            </span>
           </div>
+
+          <a
+            href="http://127.0.0.1:8000/docs"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold transition"
+          >
+            <span>Swagger :8000</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
 
           <button
             onClick={() => setIsExpandedChat(!isExpandedChat)}
-            className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition"
+            className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition cursor-pointer"
             title={isExpandedChat ? 'Switch to Split View' : 'Focus Chat View'}
           >
             {isExpandedChat ? (
@@ -629,7 +785,174 @@ export const UserSupportPage = () => {
               </div>
             </div>
 
-            {/* SECTION B: FREQUENTLY ASKED QUESTIONS (8 CARDS) */}
+            {/* SECTION B: FAQS OR RAG KNOWLEDGE BASE */}
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-100 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setLeftSectionTab('faqs')}
+                  className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                    leftSectionTab === 'faqs'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <HelpCircle className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Frequently Asked Questions ({FAQ_ITEMS.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLeftSectionTab('rag')}
+                  className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                    leftSectionTab === 'rag'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Database className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>RAG Knowledge Base ({ragDocs.length})</span>
+                </button>
+              </div>
+
+              {leftSectionTab === 'rag' ? (
+                <div className="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-5 shadow-xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        RAG Document Knowledge Base
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Upload policy docs (.pdf, .docx, .txt, .md) and search vector chunks
+                      </p>
+                    </div>
+                    {ragCollectionInfo?.storage_backend && (
+                      <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        {ragCollectionInfo.storage_backend}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Upload RAG Document */}
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        type="text"
+                        value={ragDocTitle}
+                        onChange={(e) => setRagDocTitle(e.target.value)}
+                        placeholder="Optional document title..."
+                        className="h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs"
+                      />
+                      <select
+                        value={ragDocCategory}
+                        onChange={(e) => setRagDocCategory(e.target.value)}
+                        className="h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs"
+                      >
+                        <option value="policy">Policy Guidelines</option>
+                        <option value="claims">Claims &amp; Adjudication</option>
+                        <option value="billing">Billing &amp; Escrow</option>
+                        <option value="faq">General FAQ</option>
+                      </select>
+                    </div>
+
+                    <label className="flex items-center justify-center gap-2 w-full h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer transition">
+                      <Upload className="w-4 h-4" />
+                      <span>
+                        {uploadingRagDoc
+                          ? 'Indexing chunks into Vector DB...'
+                          : 'Upload & Index Document (.pdf, .docx, .txt, .md)'}
+                      </span>
+                      <input
+                        type="file"
+                        accept=".pdf,.docx,.txt,.md"
+                        disabled={uploadingRagDoc}
+                        onChange={handleUploadRagDocument}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  {/* Semantic Vector Search */}
+                  <form onSubmit={handleSearchRagDocuments} className="flex gap-2">
+                    <input
+                      type="text"
+                      value={ragSearchQuery}
+                      onChange={(e) => setRagSearchQuery(e.target.value)}
+                      placeholder="Semantic search across indexed chunks..."
+                      className="flex-1 h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      disabled={searchingRag}
+                      className="px-4 h-9 rounded-xl bg-[#0b1120] hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {searchingRag ? 'Searching...' : 'Search'}
+                    </button>
+                  </form>
+
+                  {ragSearchHits.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+                        Top Semantic Matches ({ragSearchHits.length})
+                      </p>
+                      {ragSearchHits.map((hit, idx) => (
+                        <div
+                          key={idx}
+                          className="p-3 rounded-xl bg-indigo-50/50 border border-indigo-200/70 text-xs space-y-1"
+                        >
+                          <div className="flex justify-between font-bold text-slate-900">
+                            <span>{hit.title || hit.filename}</span>
+                            <span className="text-indigo-700 font-mono">
+                              {Math.round(Number(hit.score || 0) * 100)}%
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 leading-relaxed">{hit.text}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Indexed Documents List */}
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Indexed Documents ({ragDocs.length})
+                    </p>
+                    {loadingDocs ? (
+                      <p className="text-xs text-slate-400">Loading documents...</p>
+                    ) : ragDocs.length > 0 ? (
+                      ragDocs.map((doc) => (
+                        <div
+                          key={doc.id}
+                          className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <FileText className="w-4 h-4 text-indigo-600 shrink-0" />
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-900 truncate">
+                                {doc.title || doc.filename}
+                              </p>
+                              <p className="text-[11px] text-slate-500">
+                                {doc.category || 'general'} · {doc.chunk_count || 0} chunks
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRagDocument(doc.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                            title="Delete document"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-xs text-slate-400 text-center py-4">
+                        No documents indexed yet (or sign in to manage RAG documents).
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : (
             <div className="space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
@@ -745,6 +1068,8 @@ export const UserSupportPage = () => {
                 )}
               </div>
             </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -781,10 +1106,23 @@ export const UserSupportPage = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setUseRag((prev) => !prev)}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer flex items-center gap-1 ${
+                    useRag
+                      ? 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40'
+                      : 'bg-slate-800 text-slate-400 border-slate-700'
+                  }`}
+                  title="Toggle RAG knowledge retrieval"
+                >
+                  <Database className="w-3 h-3" />
+                  <span>RAG {useRag ? 'ON' : 'OFF'}</span>
+                </button>
                 <button
                   onClick={handleClearChat}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
                   title="Clear conversation"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -815,7 +1153,34 @@ export const UserSupportPage = () => {
                       }`}
                     >
                       {isAi ? (
-                        <div className="space-y-1">{renderMessageContent(msg.text)}</div>
+                        <div className="space-y-1">
+                          {renderMessageContent(msg.text)}
+                          {Array.isArray(msg.sources) && msg.sources.length > 0 && (
+                            <div className="mt-2 pt-2 border-t border-slate-100 space-y-1">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 block">
+                                RAG Sources ({msg.sources.length})
+                              </span>
+                              {msg.sources.map((src, idx) => (
+                                <div
+                                  key={idx}
+                                  className="p-2 rounded-lg bg-slate-50 border border-slate-200/70 text-[10px] text-slate-600"
+                                >
+                                  <span className="font-bold text-slate-800">
+                                    {src.title || src.filename}
+                                  </span>
+                                  {src.score !== undefined && (
+                                    <span className="text-indigo-600 font-mono ml-1.5">
+                                      ({Math.round(Number(src.score) * 100)}%)
+                                    </span>
+                                  )}
+                                  {src.snippet && (
+                                    <p className="text-slate-500 mt-0.5 line-clamp-2">{src.snippet}</p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       ) : (
                         <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
                       )}

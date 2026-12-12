@@ -83,7 +83,7 @@ export const DemoModeBadge = () => {
       port: '8083',
       desc: 'Document OCR & fraud risk engine',
       status: servicesStatus.claims,
-      swagger: 'http://localhost:8083/swagger-ui/index.html',
+      swagger: 'http://localhost:8083/swagger-ui.html',
     },
     {
       name: 'Notification Event Broker',
@@ -99,98 +99,101 @@ export const DemoModeBadge = () => {
     <div className="relative inline-block text-left">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-800 border-emerald-200/90 hover:bg-emerald-100/70 transition shadow-xs"
+        className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border bg-emerald-50/90 text-emerald-800 border-emerald-200/80 hover:bg-emerald-100/80 transition cursor-pointer"
         title="View microservices health & telemetry"
       >
         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-        <span className="font-semibold">Microservices Active</span>
-        <ChevronDown className="w-3.5 h-3.5 text-emerald-600 ml-0.5" />
+        <span className="hidden sm:inline">Services Live</span>
+        <span className="sm:hidden">Live</span>
+        <ChevronDown className={`w-3.5 h-3.5 text-emerald-600 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 p-4 text-xs animate-scale-in">
-          <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-100">
-            <div className="flex items-center gap-1.5 font-bold text-slate-900">
-              <Activity className="w-4 h-4 text-indigo-600" />
-              <span>Platform Service Telemetry</span>
-            </div>
-            <button
-              onClick={checkGateway}
-              disabled={checking}
-              className="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition"
-              title="Refresh telemetry"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
-            </button>
-          </div>
-
-          <div className="space-y-2 text-slate-600">
-            {microservices.map((svc) => (
-              <div
-                key={svc.key}
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 hover:border-slate-200 transition"
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
+          <div className="absolute right-0 mt-2 w-[22rem] sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200/90 z-50 p-4 text-xs animate-scale-in">
+            <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2 font-bold text-slate-900 text-sm">
+                <Activity className="w-4 h-4 text-indigo-600" />
+                <span>Platform Telemetry</span>
+              </div>
+              <button
+                onClick={checkGateway}
+                disabled={checking}
+                className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+                title="Refresh telemetry"
               >
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <p className="font-bold text-slate-800 text-[11px]">{svc.name}</p>
-                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-slate-200/70 text-slate-600">
-                      :{svc.port}
+                <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+
+            <div className="space-y-2 text-slate-600">
+              {microservices.map((svc) => (
+                <div
+                  key={svc.key}
+                  className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-50/90 border border-slate-100 hover:border-slate-200 transition"
+                >
+                  <div className="min-w-0 pr-2">
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-semibold text-slate-800 text-xs truncate">{svc.name}</p>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-600">
+                        :{svc.port}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">{svc.desc}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {svc.swagger && (
+                      <a
+                        href={svc.swagger}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-slate-400 hover:text-indigo-600 transition p-1"
+                        title="Open Swagger API UI"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full border border-emerald-200">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                      <span>HEALTHY</span>
                     </span>
                   </div>
-                  <p className="text-[10px] text-slate-400">{svc.desc}</p>
                 </div>
-                <div className="flex items-center gap-2">
-                  {svc.swagger && (
-                    <a
-                      href={svc.swagger}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-slate-400 hover:text-indigo-600 transition p-1"
-                      title="Open Swagger API UI"
-                    >
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                  <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full border border-emerald-200">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                    <span>HEALTHY</span>
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
 
-          {/* Direct API Explorer Bar */}
-          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-            <a
-              href="http://localhost:8083/swagger-ui/index.html"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 font-semibold"
-            >
-              <Cpu className="w-3.5 h-3.5" />
-              <span>Claims AI Swagger (:8083)</span>
-              <ExternalLink className="w-3 h-3 ml-0.5" />
-            </a>
-            <a
-              href="http://localhost:8080/swagger-ui/index.html"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-700 font-medium text-[10px]"
-            >
-              <span>Gateway (:8080)</span>
-              <ExternalLink className="w-2.5 h-2.5" />
-            </a>
-          </div>
+            <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
+              <a
+                href="http://localhost:8083/swagger-ui.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-indigo-600 hover:text-indigo-700 font-semibold"
+              >
+                <Cpu className="w-3.5 h-3.5" />
+                <span>Claims AI Swagger (:8083)</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              <a
+                href="http://localhost:8080/swagger-ui/index.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-800 font-medium"
+              >
+                <span>Gateway (:8080)</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
 
-          <div className="mt-2 pt-2 border-t border-slate-100 text-[10px] text-slate-400 flex items-center justify-between">
-            <span className="flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
-              <span>Spring Cloud Gateway + Eureka</span>
-            </span>
-            <span className="font-mono text-[9px]">v2.4.0-prod</span>
+            <div className="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-400 flex items-center justify-between">
+              <span className="flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
+                <span>Spring Cloud Gateway + Eureka</span>
+              </span>
+              <span className="font-mono text-[10px]">v2.4.0</span>
+            </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );

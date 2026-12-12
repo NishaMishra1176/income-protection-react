@@ -1,284 +1,411 @@
 import axios from 'axios';
 
-// The default endpoint for the Python FastAPI collaborative chatbot backend
-const FASTAPI_CHATBOT_URL =
+const GATEWAY_CHATBOT_URL =
   localStorage.getItem('chatbot_api_url') ||
   import.meta.env.VITE_CHATBOT_API_URL ||
-  'http://localhost:8000';
+  'http://localhost:8080';
+const DIRECT_FASTAPI_URL =
+  import.meta.env.VITE_CHATBOT_DIRECT_URL || 'http://127.0.0.1:8000';
 
-const client = axios.create({
-  baseURL: FASTAPI_CHATBOT_URL,
-  timeout: 5000,
+// Remember if Gateway failed CORS/network in this session to avoid repeated console errors
+let preferDirectFastApi = false;
+
+const gatewayClient = axios.create({
+  baseURL: GATEWAY_CHATBOT_URL,
+  timeout: 25000,
   headers: {
-    'Content-Type': 'application/json',
     Accept: 'application/json',
   },
 });
 
-// Attach JWT token if present
-client.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token && !token.startsWith('DEMO_JWT_')) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
+const directClient = axios.create({
+  baseURL: DIRECT_FASTAPI_URL,
+  timeout: 25000,
+  headers: {
+    Accept: 'application/json',
+  },
 });
 
+export const getActiveSupportToken = () => {
+  const supportToken = localStorage.getItem('support_token');
+  const mainToken = localStorage.getItem('token');
+  if (mainToken && !mainToken.startsWith('DEMO_JWT_')) {
+    return mainToken;
+  }
+  if (supportToken && !supportToken.startsWith('DEMO_JWT_')) {
+    return supportToken;
+  }
+  return null;
+};
+
+const attachJwtAndContentType = (config) => {
+  const token = getActiveSupportToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  if (config.data instanceof FormData) {
+    delete config.headers['Content-Type'];
+  } else if (!config.headers['Content-Type']) {
+    config.headers['Content-Type'] = 'application/json';
+  }
+  return config;
+};
+
+gatewayClient.interceptors.request.use(attachJwtAndContentType);
+directClient.interceptors.request.use(attachJwtAndContentType);
+
+async function requestWithFallback(fn) {
+  if (preferDirectFastApi) {
+    return fn(directClient);
+  }
+  try {
+    return await fn(gatewayClient);
+  } catch (err) {
+    const status = err?.response?.status;
+    if (!status || status === 404 || status === 502 || status === 503) {
+      preferDirectFastApi = true;
+      return fn(directClient);
+    }
+    throw err;
+  }
+}
+
 /**
- * Intelligent localized fallback knowledge engine for Income Protection
- * when the Python FastAPI server is not active or during offline demo mode.
+ * Localized fallback knowledge engine when the FastAPI server is offline
+ * or user is browsing unauthenticated without a FastAPI session.
  */
-function generateFallbackResponse(userPrompt) {
+export function generateFallbackResponse(userPrompt) {
   const q = (userPrompt || '').toLowerCase();
 
-  // 1. What is Income Protection Insurance
   if (
     q.includes('what is income protection') ||
     q.includes('income protection kya hai') ||
-    q.includes('what is income protection insurance') ||
     (q.includes('what is') && q.includes('insurance'))
   ) {
     return (
-      '**Income Protection Insurance (Micro-Income Shield)** provides a financial safety net designed to protect individuals and gig workers against temporary loss of livelihood. \n\n' +
+      '**Income Protection Insurance (Micro-Income Shield)** provides a financial safety net designed to protect salaried and gig professionals against involuntary job loss.\n\n' +
       '### Key Highlights:\n' +
-      '- **Monthly Cash Replacement**: Replaces 50% to 75% of your registered monthly income if you face involuntary job loss or layoff.\n' +
-      '- **Tenure Coverage**: Payouts typically continue for 3 to 12 months while you search for new employment.\n' +
-      '- **Micro-insurance model**: Highly affordable monthly subscriptions starting from as low as ₹299/month without lengthy medical tests.'
+      '- **Monthly Cash Replacement**: Replaces 50% to 75% of your registered monthly income during involuntary layoffs or restructuring.\n' +
+      '- **Tenure Coverage**: Payouts continue for 3 to 6 months while you transition to your next role.\n' +
+      '- **Micro-Insurance Model**: Accessible monthly plans starting from ₹299/month with zero medical exams.'
     );
   }
 
-  // 2. How does my policy work
   if (
     q.includes('how does my insurance policy work') ||
     q.includes('how does my policy work') ||
-    q.includes('policy kaise kaam karti hai') ||
     q.includes('policy work')
   ) {
     return (
       '### How Your Income Protection Policy Works:\n\n' +
-      '1. **Enrollment & KYC**: You choose a tier based on your monthly salary and complete instant Aadhaar/PAN KYC.\n' +
-      '2. **Monthly Premium**: You pay a nominal monthly premium (via Razorpay UPI/Netbanking or Auto-Debit).\n' +
-      '3. **Waiting Period**: A standard 30-day waiting period applies before benefit claims can be initiated.\n' +
-      '4. **Claim Event**: If involuntary redundancy occurs, submit your notice letter on the "My Claims" portal.\n' +
-      '5. **Automated AI Adjudication**: Our Claims AI verifies your documents within 24–48 hours.\n' +
-      '6. **Direct Bank Payout**: Approved monthly benefit is deposited straight into your verified bank account.'
+      '1. **Enrollment & KYC**: Choose a plan matching your salary and designate a nominee.\n' +
+      '2. **Monthly Premium**: Maintain coverage via UPI, Card, Netbanking, or AutoPay.\n' +
+      '3. **Waiting Period**: A standard 30-day waiting window applies before filing a claim.\n' +
+      '4. **Claim Event**: Upload your relieving letter and payslips in **My Claims**.\n' +
+      '5. **AI Adjudication & Payout**: Claims AI verifies documents and disburses monthly income directly to your bank.'
     );
   }
 
-  // 3. Premium calculation
-  if (
-    q.includes('how much monthly premium') ||
-    q.includes('monthly premium') ||
-    q.includes('premium kitna') ||
-    q.includes('calculate premium') ||
-    q.includes('premium')
-  ) {
+  if (q.includes('waiting period') || q.includes('bronze') || q.includes('starter')) {
+    return (
+      '### Waiting Period & Tier Guidelines:\n\n' +
+      '- **Standard Waiting Period**: All Coverly protection tiers (including Starter / Bronze, Plus Guard, and Executive) carry a **30-day initial waiting period** from enrollment.\n' +
+      '- **Coverage Activation**: Involuntary job loss occurring after day 30 is eligible for full monthly benefit payouts.'
+    );
+  }
+
+  if (q.includes('premium') || q.includes('calculate') || q.includes('cost')) {
     return (
       '### Monthly Premium Guidelines:\n\n' +
-      'Your monthly premium is calculated as a small percentage (typically **1.2% – 2.8%**) of your insured monthly payout.\n\n' +
-      '| Insured Monthly Payout | Typical Premium / Month | Target Segment |\n' +
+      'Your monthly premium typically ranges between **1.2% and 2.8%** of your insured monthly payout.\n\n' +
+      '| Insured Monthly Payout | Typical Premium / Month | Segment |\n' +
       '| :--- | :--- | :--- |\n' +
-      '| **₹10,000 / month** | ₹249 – ₹350 | Gig / Freelance / Seasonal |\n' +
-      '| **₹25,000 / month** | ₹520 – ₹699 | Mid-Tier Associate |\n' +
-      '| **₹40,000 / month** | ₹890 – ₹1,099 | Senior Professional |\n\n' +
-      '💡 *Tip: You can use our interactive **Premium Calculator** in the sidebar to simulate custom salaries and tenure!*'
+      '| **₹15,000 / month** | ₹299 | Starter / Gig Shield |\n' +
+      '| **₹30,000 / month** | ₹599 | Comprehensive Family |\n' +
+      '| **₹50,000+ / month** | ₹899 – ₹1,199 | Executive Safety |\n\n' +
+      '💡 *Tip: Open the **Premium Calculator** to get an actuarial quote for your salary and sector.*'
     );
   }
 
-  // 4. Unemployment claim
-  if (
-    q.includes('apply for an unemployment claim') ||
-    q.includes('apply for claim') ||
-    q.includes('claim apply') ||
-    q.includes('file claim') ||
-    q.includes('how to claim')
-  ) {
+  if (q.includes('apply') || q.includes('file claim') || q.includes('how to claim')) {
     return (
-      '### Steps to Apply for an Unemployment Claim:\n\n' +
-      '1. Navigate to **My Claims** > **File Income Loss Claim** in your member dashboard.\n' +
-      '2. Select your active subscribed policy from the dropdown.\n' +
-      '3. Specify the last working date and reason for termination (e.g., Company Downsizing, Redundancy).\n' +
-      '4. Upload the required employment separation documents.\n' +
-      '5. Click **Submit Claim**. Your reference number will be generated immediately, and our AI pipeline will initiate verification.'
+      '### Steps to File an Unemployment Claim:\n\n' +
+      '1. Go to **My Claims** > **File a New Claim**.\n' +
+      '2. Select your active subscribed policy and enter the incident date.\n' +
+      '3. Upload your **Termination / Relieving Letter**, **Salary Slips**, and **Identity Proof**.\n' +
+      '4. Submit to trigger automatic **Claims AI OCR Verification** and risk scoring.'
     );
   }
 
-  // 5. Documents required
-  if (
-    q.includes('which documents are required') ||
-    q.includes('documents required') ||
-    q.includes('documents') ||
-    q.includes('document') ||
-    q.includes('kya document chahiye')
-  ) {
+  if (q.includes('document') || q.includes('kya document')) {
     return (
-      '### Documents Required for Claim Adjudication:\n\n' +
-      '- **Official Separation Letter / Pink Slip**: Relieving letter or notice mentioning organizational redundancy/downsizing.\n' +
-      '- **Salary Slips**: Last 3 consecutive months’ salary slips or wage receipts.\n' +
-      '- **Bank Account Statement**: Last 6 months showing salary credit and personal identification.\n' +
-      '- **Identity Proof**: Aadhaar Card, PAN Card, or Passport.\n\n' +
-      '⚠️ *Note: Voluntary resignation or termination due to disciplinary misconduct is not covered under standard involuntary income protection policies.*'
+      '### Required Documents for Claim Adjudication:\n\n' +
+      '- **Termination / Relieving Letter**: Official notice citing downsizing, restructuring, or redundancy.\n' +
+      '- **Recent Salary Slips**: Last 3 months’ payslips.\n' +
+      '- **Identity Proof**: Aadhaar, PAN, or Passport.\n' +
+      '- **Bank Statement**: Showing salary credit history.\n\n' +
+      '⚠️ *Voluntary resignation or misconduct termination is excluded from coverage.*'
     );
   }
 
-  // 6. Check claim status
-  if (
-    q.includes('check my claim status') ||
-    q.includes('claim status') ||
-    q.includes('status of claim') ||
-    q.includes('claim track')
-  ) {
+  if (q.includes('claim status') || q.includes('ai_assessed') || q.includes('track')) {
     return (
-      '### How to Track Your Claim Status:\n\n' +
-      '1. Open the **My Claims** section from the left navigation bar.\n' +
-      '2. You will see your claim card and current progress badge:\n' +
-      '   - 🟡 **SUBMITTED**: Initial review in progress.\n' +
-      '   - 🟣 **AI_ASSESSED**: Document authenticity verified by our NLP pipeline.\n' +
-      '   - 🟢 **APPROVED**: Payout scheduled for transfer.\n' +
-      '   - 🔵 **PAID**: Monthly benefit successfully credited to your bank account.'
+      '### Claim Lifecycle Statuses:\n\n' +
+      '1. **SUBMITTED** → Initial intake recorded.\n' +
+      '2. **AI_ASSESSED** → OCR & fraud-risk checks completed.\n' +
+      '3. **DOCUMENTS_REQUIRED** → Additional evidence requested.\n' +
+      '4. **APPROVED** → Cleared for disbursement.\n' +
+      '5. **PAYMENT_PENDING / PAID** → Benefit transferred via UTR reference.'
     );
   }
 
-  // 7. Payment history
-  if (
-    q.includes('check my payment history') ||
-    q.includes('payment history') ||
-    q.includes('billing') ||
-    q.includes('payment receipt') ||
-    q.includes('receipt')
-  ) {
+  if (q.includes('fail') || q.includes('grace period') || q.includes('billing') || q.includes('payment')) {
     return (
-      '### Checking Your Billing & Payment History:\n\n' +
-      '- Head over to **Billing & Payments** in the sidebar.\n' +
-      '- Here you can review all recorded transactions, payment reference numbers, timestamps, and payment statuses (Success/Pending/Failed).\n' +
-      '- You can download GST tax invoices and receipts directly by clicking the download icon next to each payment record.'
+      '### Billing & Failed Payment Grace Period:\n\n' +
+      '- **7-Day Grace Period**: Coverage stays active for 7 days after a missed debit.\n' +
+      '- **Manual Payment**: Click **Pay Premium** on your policy card or visit **Billing & Ledger** anytime to pay via Razorpay UPI/Card.'
     );
   }
 
-  // 8. Payment failed
-  if (
-    q.includes('payment fails') ||
-    q.includes('payment failed') ||
-    q.includes('monthly payment fail') ||
-    q.includes('what happens if my monthly payment fails')
-  ) {
-    return (
-      '### What Happens If a Monthly Payment Fails?\n\n' +
-      '- **Grace Period**: You have a **7-day grace period** from the due date to complete your monthly premium payment without losing coverage.\n' +
-      '- **Auto-Retry**: The system will automatically attempt payment retry 24 hours after a gateway failure.\n' +
-      '- **Manual Pay**: You can click **Pay Premium** on your policy card at any time to pay using Razorpay UPI, Debit Card, or Netbanking.\n' +
-      '- **Policy Continuity**: If payment remains unpaid after the 7-day grace period, coverage is paused until arrears are cleared.'
-    );
-  }
-
-  // Hindi / Hinglish Greetings & Support
   if (
     q.includes('namaste') ||
     q.includes('kaise ho') ||
-    q.includes('kya aap hindi') ||
     q.includes('hindi') ||
     q.includes('hinglish')
   ) {
     return (
-      'नमस्ते! Ji bilkul, aap Hindi ya Hinglish me bhi queries pooch sakte hain. \n\n' +
-      'Main aapki Income Protection policy, monthly premium, claim status, aur payment problems solve karne me madad kar sakta hoon. Batayein main aapki kya madad karoon?'
+      'नमस्ते! Ji bilkul, aap Hindi ya Hinglish me bhi sawaal pooch sakte hain.\n\n' +
+      'Main aapki Coverly policy, monthly premium, claim filing, documents, aur payment status me madad kar sakta hoon. Batayein main kya help karoon?'
     );
   }
 
-  // Generic Greetings
   if (q.includes('hello') || q.includes('hi') || q.includes('hey')) {
-    return (
-      'Hello! How can I assist you today with your Income Protection coverage, claims, or monthly premiums? You can select any suggested question below or type your query in English, Hindi, or Hinglish.'
-    );
+    return 'Hello! I am Coverly’s Customer Support AI Assistant. Ask me anything about income protection plans, waiting periods, claim filing, documents, or billing.';
   }
 
-  // General fallback
   return (
-    'I understand you are inquiring about: "' +
-    userPrompt +
-    '".\n\n' +
-    'Our Income Protection AI Assistant is trained on policy coverage, premium calculations, claim documentation, and payment ledgers. \n\n' +
-    'Here are common topics I can assist with:\n' +
-    '- **Policy Details**: Terms, coverage amount, and nominee rules.\n' +
-    '- **Claims**: Document upload assistance, claim guidelines, and AI status tracking.\n' +
-    '- **Billing**: Razorpay payment history, failed debit resolutions, and invoices.\n\n' +
-    'Please feel free to ask for more specific details!'
+    `I received your query: "${userPrompt}".\n\n` +
+    'I can assist with:\n' +
+    '- **Policies & Tiers**: Coverage limits, waiting periods, and eligibility.\n' +
+    '- **Claims & OCR**: Filing steps, required documents, and status tracking.\n' +
+    '- **Billing**: Monthly premiums, grace periods, and payment receipts.\n\n' +
+    'Sign in to connect directly with the live **Gemini RAG Knowledge Base** (:8000) for personalized document-backed answers!'
   );
 }
 
 export const chatbotApi = {
+  // ==========================================
+  // CHAT APIs (app/routers/chat.py)
+  // ==========================================
+
   /**
-   * Sends a message to the AI Chatbot service.
-   * Connects to the Python FastAPI backend on http://localhost:8000.
-   * If the service is unreachable or unauthenticated, gracefully falls back
-   * to our localized Income Protection AI knowledge engine.
+   * POST /api/v1/chat
+   * Payload: { message, use_rag }
+   * Response: { response, model, timestamp, rag_used, sources }
    */
-  async sendMessage(message) {
-    try {
-      const response = await client.post('/api/v1/chat', { message });
-      if (response.data && response.data.response) {
-        return {
-          response: response.data.response,
-          model: response.data.model || 'Gemini 3.5 Flash',
-          timestamp: response.data.timestamp || new Date().toISOString(),
-          source: 'fastapi_gemini',
+  async sendMessage(message, { useRag = true, userName = '' } = {}) {
+    const token = getActiveSupportToken();
+    const cleanName = (userName || '').trim();
+    if (token) {
+      try {
+        const payload = {
+          message,
+          use_rag: useRag,
         };
+        if (cleanName) {
+          payload.user_name = cleanName;
+        }
+        const response = await requestWithFallback((c) =>
+          c.post('/api/v1/chat', payload)
+        );
+        if (response.data && response.data.response) {
+          return {
+            response: response.data.response,
+            model: response.data.model || 'gemini-3.5-flash-lite',
+            timestamp: response.data.timestamp || new Date().toISOString(),
+            rag_used: Boolean(response.data.rag_used),
+            sources: Array.isArray(response.data.sources) ? response.data.sources : [],
+            source: 'fastapi_gemini',
+          };
+        }
+      } catch (err) {
+        const status = err?.response?.status;
+        if (status === 401 || status === 403) {
+          return {
+            response: generateFallbackResponse(message),
+            model: 'Coverly Local Assistant (Sign in for live Gemini RAG)',
+            timestamp: new Date().toISOString(),
+            rag_used: false,
+            sources: [],
+            source: 'embedded_ai',
+            authRequired: true,
+          };
+        }
+        console.info('Chatbot backend fallback triggered:', err?.message);
       }
-    } catch (err) {
-      console.info(
-        'FastAPI Chatbot backend at port 8000 not reachable or returned error; using Income Protection AI Engine.',
-        err?.message
-      );
     }
 
-    // Graceful AI response from knowledge engine
     return {
       response: generateFallbackResponse(message),
-      model: 'Income Protection AI Assistant (Gemini-Engine)',
+      model: token
+        ? 'Coverly Local Assistant (Backend Offline)'
+        : 'Coverly Local Assistant (Guest Preview)',
       timestamp: new Date().toISOString(),
+      rag_used: false,
+      sources: [],
       source: 'embedded_ai',
+      authRequired: !token,
     };
   },
 
   /**
-   * Fetches user chat conversation history if backend is active.
+   * GET /api/v1/chat/history?limit=50
    */
-  async getChatHistory() {
+  async getChatHistory(limit = 50) {
+    if (!getActiveSupportToken()) return [];
     try {
-      const response = await client.get('/api/v1/chat/history');
-      return response.data || [];
-    } catch (err) {
+      const response = await requestWithFallback((c) =>
+        c.get('/api/v1/chat/history', { params: { limit } })
+      );
+      return Array.isArray(response.data) ? response.data : [];
+    } catch {
       return [];
     }
   },
 
   /**
-   * Clears conversation history on the server.
+   * DELETE /api/v1/chat/history
    */
   async clearChatHistory() {
+    if (!getActiveSupportToken()) return true;
     try {
-      await client.delete('/api/v1/chat/history');
-      return true;
-    } catch (err) {
+      const res = await requestWithFallback((c) => c.delete('/api/v1/chat/history'));
+      return res.data || { status: 'success' };
+    } catch {
       return true;
     }
   },
 
+  // ==========================================
+  // DOCUMENT & RAG APIs (app/routers/documents.py)
+  // ==========================================
+
   /**
-   * Health check to inspect if the Python FastAPI backend is live.
+   * POST /api/v1/documents/upload (multipart/form-data)
    */
+  async uploadDocument(file, { title = '', category = 'policy', replaceExisting = false } = {}) {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (title) formData.append('title', title);
+    if (category) formData.append('category', category);
+    formData.append('replace_existing', String(Boolean(replaceExisting)));
+
+    const res = await requestWithFallback((c) =>
+      c.post('/api/v1/documents/upload', formData)
+    );
+    return res.data;
+  },
+
+  /**
+   * GET /api/v1/documents
+   */
+  async listDocuments() {
+    const res = await requestWithFallback((c) => c.get('/api/v1/documents'));
+    return res.data;
+  },
+
+  /**
+   * POST /api/v1/documents/search
+   */
+  async searchDocuments(query, { topK = 4, scoreThreshold = 0.5 } = {}) {
+    const res = await requestWithFallback((c) =>
+      c.post('/api/v1/documents/search', {
+        query,
+        top_k: topK,
+        score_threshold: scoreThreshold,
+      })
+    );
+    return res.data;
+  },
+
+  /**
+   * DELETE /api/v1/documents/{document_id}
+   */
+  async deleteDocument(documentId) {
+    const res = await requestWithFallback((c) =>
+      c.delete(`/api/v1/documents/${documentId}`)
+    );
+    return res.data;
+  },
+
+  // ==========================================
+  // HEALTH & GENERAL APIs (app/main.py)
+  // ==========================================
+
   async checkHealth() {
     try {
-      const res = await client.get('/health', { timeout: 2000 });
+      const res = await requestWithFallback((c) =>
+        c.get('/api/v1/chat/health', { timeout: 3000 })
+      );
       return res.status === 200;
-    } catch (e) {
+    } catch {
       try {
-        const rootRes = await client.get('/', { timeout: 2000 });
+        const rootRes = await directClient.get('/health', { timeout: 2500 });
         return rootRes.status === 200;
       } catch {
         return false;
       }
     }
+  },
+
+  async getDetailedHealth() {
+    try {
+      const res = await directClient.get('/health', { timeout: 3000 });
+      return res.data;
+    } catch {
+      try {
+        const chatHealth = await requestWithFallback((c) =>
+          c.get('/api/v1/chat/health', { timeout: 3000 })
+        );
+        return chatHealth.data;
+      } catch {
+        return null;
+      }
+    }
+  },
+
+  // ==========================================
+  // STANDALONE FASTAPI AUTH (:8000 direct)
+  // ==========================================
+
+  async registerSupportUser({ name, email, password }) {
+    const res = await directClient.post('/api/v1/users/register', {
+      name,
+      email,
+      password,
+    });
+    return res.data;
+  },
+
+  async loginSupportUser({ email, password }) {
+    const res = await directClient.post('/api/v1/auth/login', {
+      email,
+      password,
+    });
+    const jwt = res.data?.access_token || res.data?.token || res.data?.data?.token;
+    if (jwt) {
+      localStorage.setItem('support_token', jwt);
+    }
+    return res.data;
+  },
+
+  async getSupportMe() {
+    const res = await directClient.get('/api/v1/auth/me');
+    return res.data;
+  },
+
+  logoutSupportUser() {
+    localStorage.removeItem('support_token');
   },
 };
 

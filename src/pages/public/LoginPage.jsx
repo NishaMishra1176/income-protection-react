@@ -10,8 +10,6 @@ import {
   CheckCircle2,
   Sparkles,
   AlertCircle,
-  Building2,
-  TrendingUp,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
@@ -24,12 +22,10 @@ export const LoginPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  const { login, demoLogin, authError } = useAuth();
+  const { login, authError } = useAuth();
   const { showToast } = useNotification();
   const navigate = useNavigate();
   const location = useLocation();
-
-  const from = location.state?.from?.pathname || '/dashboard';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -50,11 +46,11 @@ export const LoginPage = () => {
 
     if (result.success) {
       showToast(result.message || 'Welcome back! Authentication successful.', 'success');
-      // Prioritize role-based destination or specific intended protected path
       const intended = location.state?.from?.pathname;
-      const destination = intended && intended !== '/dashboard' && !intended.includes('/login')
-        ? intended
-        : result.redirectPath || '/user/dashboard';
+      const destination =
+        intended && intended !== '/dashboard' && !intended.includes('/login')
+          ? intended
+          : result.redirectPath || '/user/dashboard';
       navigate(destination, { replace: true });
     } else {
       setFormError(result.error);
@@ -73,104 +69,84 @@ export const LoginPage = () => {
     }
   };
 
-  const handleQuickLogin = (role = 'member') => {
-    const res = demoLogin(role);
-    showToast(
-      role === 'admin'
-        ? 'Signed in as Administrator (ROLE_ADMIN)'
-        : 'Signed in as Verified Member (ROLE_USER)',
-      'success'
-    );
-    navigate(res.redirectPath || (role === 'admin' ? '/admin/dashboard' : '/user/dashboard'));
-  };
-
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 sm:p-6 lg:p-8">
-      <div className="max-w-5xl w-full bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[620px]">
-        {/* Left Side: InsurTech Brand & Social Proof (Desktop) */}
-        <div className="hidden lg:flex lg:col-span-5 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-10 flex-col justify-between text-white relative overflow-hidden">
-          {/* Subtle background glow */}
-          <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-64 h-64 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-[calc(100vh-72px)] flex items-center justify-center p-4 sm:p-6 lg:p-10 bg-grid-slate">
+      <div className="max-w-5xl w-full bg-white rounded-3xl border border-slate-200/90 shadow-[0_24px_64px_-16px_rgba(15,23,42,0.14)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[640px]">
+        {/* Left Side: Brand & Social Proof */}
+        <div className="hidden lg:flex lg:col-span-5 bg-[#0b1120] bg-dot-dark p-10 flex-col justify-between text-white relative overflow-hidden">
+          <div className="absolute -top-12 -right-12 w-72 h-72 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-12 -left-12 w-72 h-72 bg-teal-500/15 rounded-full blur-3xl pointer-events-none" />
 
-          {/* Top Brand Tag */}
-          <div className="relative z-10 space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-indigo-300 text-xs font-semibold backdrop-blur-md">
-              <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+          <div className="relative z-10 space-y-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-indigo-200 text-xs font-semibold">
+              <ShieldCheck className="w-4 h-4 text-indigo-400" />
               <span>Salaried Income Protection</span>
             </div>
             <h2 className="text-2xl font-extrabold tracking-tight leading-snug">
               Uninterrupted financial stability during corporate career shifts.
             </h2>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Coverly provides guaranteed monthly income continuity for knowledge professionals facing involuntary restructuring and layoffs.
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Coverly provides guaranteed monthly income continuity for professionals facing involuntary restructuring and layoffs.
             </p>
           </div>
 
-          {/* Testimonial Quote */}
-          <div className="relative z-10 p-5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md space-y-3">
-            <p className="text-xs text-slate-200 italic leading-relaxed">
-              "When our product division was restructured, Coverly’s monthly benefit gave me 3 months of financial peace to focus and land my lead role at a tier-1 firm."
+          <div className="relative z-10 p-5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md space-y-3.5">
+            <p className="text-sm text-slate-200 italic leading-relaxed">
+              "When our product division was restructured, Coverly’s monthly benefit gave me 3 months of breathing room to land my lead role at a tier-1 firm."
             </p>
-            <div className="flex items-center gap-3 pt-1 border-t border-white/10">
-              <div className="w-8 h-8 rounded-full bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold text-xs flex items-center justify-center">
+            <div className="flex items-center gap-3 pt-2.5 border-t border-white/10">
+              <div className="w-9 h-9 rounded-full bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold text-xs flex items-center justify-center">
                 NM
               </div>
               <div>
                 <p className="text-xs font-bold text-white">Nisha Mishra</p>
-                <p className="text-[10px] text-slate-400">Senior Frontend Engineer · Fintech</p>
+                <p className="text-[11px] text-slate-400">Senior Frontend Engineer · Fintech</p>
               </div>
             </div>
           </div>
 
-          {/* Bottom Security / Trust Badges */}
-          <div className="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
             <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              <span>256-Bit Bank Grade TLS</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <span>256-Bit TLS</span>
             </span>
             <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-indigo-400" />
+              <CheckCircle2 className="w-4 h-4 text-indigo-400" />
               <span>Regulated Escrow Pool</span>
             </span>
           </div>
         </div>
 
         {/* Right Side: Clean Authentication Form */}
-        <div className="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-between">
+        <div className="lg:col-span-7 p-7 sm:p-11 flex flex-col justify-between">
           <div>
-            {/* Header */}
-            <div className="space-y-1 mb-8">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-sm">
+            <div className="space-y-1.5 mb-7">
+              <div className="flex items-center gap-2.5 mb-3">
+                <div className="w-9 h-9 rounded-xl bg-[#0b1120] flex items-center justify-center text-white shadow-xs">
                   <ShieldCheck className="w-5 h-5 text-indigo-400" />
                 </div>
-                <span className="font-extrabold text-lg text-slate-900 font-sans tracking-tight">
+                <span className="font-extrabold text-xl text-slate-900 tracking-tight">
                   coverly
                 </span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
                 Sign in to your account
               </h1>
-              <p className="text-xs text-slate-500">
-                Manage your income protection policies, view coverage, and file claims.
+              <p className="text-sm text-slate-500">
+                Manage your income protection policies, view coverage, and track claims.
               </p>
             </div>
 
-            {/* Error Message */}
             {(formError || authError) && (
-              <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-3 animate-fade-in">
+              <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-3 animate-fade-in">
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                <div className="space-y-1 flex-1">
-                  <p className="font-semibold text-rose-950">Authentication Notice</p>
-                  <p className="text-[11px] text-rose-800 leading-relaxed">
-                    {formError || authError}
-                  </p>
+                <div className="space-y-0.5 flex-1">
+                  <p className="font-bold text-rose-950">Authentication Notice</p>
+                  <p className="text-rose-800 leading-relaxed">{formError || authError}</p>
                 </div>
               </div>
             )}
 
-            {/* Login Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -186,7 +162,7 @@ export const LoginPage = () => {
                     onChange={(e) => setUsernameOrEmail(e.target.value)}
                     placeholder="name@company.com or username"
                     autoComplete="username"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition"
+                    className="w-full h-11 pl-10 pr-4 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:bg-white transition"
                     required
                   />
                 </div>
@@ -194,12 +170,10 @@ export const LoginPage = () => {
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-slate-700">
-                    Password
-                  </label>
+                  <label className="block text-xs font-bold text-slate-700">Password</label>
                   <Link
                     to="/forgot-password"
-                    className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 transition"
+                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition"
                   >
                     Forgot password?
                   </Link>
@@ -214,13 +188,13 @@ export const LoginPage = () => {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••••••"
                     autoComplete="current-password"
-                    className="w-full pl-10 pr-10 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition"
+                    className="w-full h-11 pl-10 pr-10 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:bg-white transition"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 transition"
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 transition cursor-pointer"
                     aria-label="Toggle password visibility"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -234,88 +208,76 @@ export const LoginPage = () => {
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-3.5 h-3.5 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500"
+                    className="w-4 h-4 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500"
                   />
-                  <span className="text-xs text-slate-600">Remember this device</span>
+                  <span className="text-xs text-slate-600 font-medium">Remember this device</span>
                 </label>
               </div>
 
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-md transition disabled:opacity-70 mt-5"
+                className="w-full h-11 flex items-center justify-center gap-2 px-4 bg-[#0b1120] hover:bg-slate-800 text-white font-semibold text-sm rounded-xl shadow-sm transition disabled:opacity-70 mt-4 cursor-pointer"
               >
                 {isSubmitting ? (
                   <span>Authenticating secure session...</span>
                 ) : (
                   <>
                     <span>Sign In</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="w-4 h-4 text-indigo-300" />
                   </>
                 )}
               </button>
             </form>
           </div>
 
-          {/* Bottom Area: Test Credentials & Registration Link */}
-          <div className="pt-5 mt-5 border-t border-slate-100 space-y-3.5">
-            {/* Quick Fill / Test User Details */}
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 text-xs space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-600 font-bold text-[11px] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                  <span>Verified Backend Accounts (Click to Fill):</span>
-                </span>
-              </div>
+          <div className="pt-6 mt-6 border-t border-slate-100 space-y-4">
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+              <span className="text-slate-700 font-bold text-xs flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                <span>Quick Sandbox Accounts (Click to Fill)</span>
+              </span>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {/* Member Account */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => fillCredentials('member')}
-                  className="p-2.5 rounded-xl bg-white border border-slate-200 text-left hover:border-indigo-400 hover:shadow-xs transition group"
+                  className="p-3 rounded-xl bg-white border border-slate-200 text-left hover:border-indigo-400 hover:shadow-xs transition group cursor-pointer"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-800 text-[11px] group-hover:text-indigo-600">
+                    <span className="font-bold text-slate-800 text-xs group-hover:text-indigo-600">
                       Normal Member
                     </span>
-                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
                       ROLE_USER
                     </span>
                   </div>
-                  <p className="text-[10px] text-slate-500 font-mono mt-0.5">
-                    User: <strong>aditya_user</strong>
-                  </p>
-                  <p className="text-[10px] text-slate-400 font-mono">
-                    Pass: <strong>User@123</strong>
+                  <p className="text-[11px] text-slate-500 font-mono mt-1">
+                    aditya_user · User@123
                   </p>
                 </button>
 
-                {/* Admin Account */}
                 <button
                   type="button"
                   onClick={() => fillCredentials('admin')}
-                  className="p-2.5 rounded-xl bg-white border border-slate-200 text-left hover:border-indigo-400 hover:shadow-xs transition group"
+                  className="p-3 rounded-xl bg-white border border-slate-200 text-left hover:border-indigo-400 hover:shadow-xs transition group cursor-pointer"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-800 text-[11px] group-hover:text-indigo-600">
+                    <span className="font-bold text-slate-800 text-xs group-hover:text-indigo-600">
                       Administrator
                     </span>
-                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
                       ROLE_ADMIN
                     </span>
                   </div>
-                  <p className="text-[10px] text-slate-500 font-mono mt-0.5">
-                    User: <strong>admin</strong>
-                  </p>
-                  <p className="text-[10px] text-slate-400 font-mono">
-                    Pass: <strong>admin123</strong>
+                  <p className="text-[11px] text-slate-500 font-mono mt-1">
+                    admin · admin123
                   </p>
                 </button>
               </div>
             </div>
 
-            <p className="text-center text-xs text-slate-600">
+            <p className="text-center text-sm text-slate-600">
               New to Coverly?{' '}
               <Link to="/register" className="font-bold text-indigo-600 hover:text-indigo-800 transition">
                 Create a member account

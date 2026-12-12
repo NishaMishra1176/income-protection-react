@@ -7,6 +7,7 @@ const DEFAULT_DIRECT_BILLING_URL = 'http://localhost:8082';
 const DEFAULT_DIRECT_CLAIMS_URL = 'http://localhost:8083';
 const DEFAULT_DIRECT_NOTIFICATION_URL = 'http://localhost:8084';
 const DEFAULT_DIRECT_PAYMENT_URL = 'http://localhost:8085';
+const DEFAULT_DIRECT_CHATBOT_URL = 'http://localhost:8000';
 
 export const getStoredApiBaseUrl = () => {
   return localStorage.getItem('api_target_url') || import.meta.env.VITE_API_BASE_URL || DEFAULT_GATEWAY_URL;
@@ -102,6 +103,12 @@ axiosClient.interceptors.response.use(
         directUrl = DEFAULT_DIRECT_CLAIMS_URL;
       } else if (urlPath.includes('/api/v1/notifications')) {
         directUrl = DEFAULT_DIRECT_NOTIFICATION_URL;
+      } else if (
+        urlPath.includes('/api/v1/chat') ||
+        urlPath.includes('/api/v1/chatbot') ||
+        urlPath.includes('/api/v1/documents')
+      ) {
+        directUrl = DEFAULT_DIRECT_CHATBOT_URL;
       }
 
       if (directUrl) {

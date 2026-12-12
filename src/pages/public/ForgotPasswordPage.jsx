@@ -37,23 +37,23 @@ export const ForgotPasswordPage = () => {
   };
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-slate-50">
+    <div className="min-h-[calc(100vh-72px)] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-grid-slate">
       <div className="max-w-md w-full">
         {/* Brand Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 mb-4">
-            <ShieldCheck className="w-8 h-8" />
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#0b1120] text-white shadow-lg shadow-slate-900/15 mb-4">
+            <ShieldCheck className="w-7 h-7 text-indigo-400" />
           </div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
             Reset Your Password
-          </h2>
-          <p className="text-xs text-slate-500 mt-1.5 max-w-sm mx-auto">
-            Enter your registered email address or username and we will send you a secure password reset link.
+          </h1>
+          <p className="text-sm text-slate-500 mt-2 max-w-sm mx-auto">
+            Enter your registered email address or username and we will send you a secure reset link.
           </p>
         </div>
 
         {/* Card */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 sm:p-8">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_16px_48px_-12px_rgba(15,23,42,0.1)] p-6 sm:p-8">
           {error && (
             <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-3 text-rose-700 text-xs">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -66,10 +66,9 @@ export const ForgotPasswordPage = () => {
               <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-3">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-slate-900 mb-2">Check Your Email</h3>
-              <p className="text-xs text-slate-600 mb-6 leading-relaxed">
-                If an account matches <strong>{emailOrUsername}</strong>, we have sent instructions and a secure link to reset your password.
-                The link is valid for <strong>60 minutes</strong>.
+              <h3 className="text-lg font-bold text-slate-900 mb-2">Check Your Email</h3>
+              <p className="text-sm text-slate-600 mb-6 leading-relaxed">
+                If an account matches <strong>{emailOrUsername}</strong>, we have sent instructions and a secure link to reset your password. Valid for <strong>60 minutes</strong>.
               </p>
               <div className="flex flex-col gap-2.5">
                 <button
@@ -78,15 +77,15 @@ export const ForgotPasswordPage = () => {
                     setIsSubmitted(false);
                     setEmailOrUsername('');
                   }}
-                  className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition"
+                  className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold rounded-xl transition cursor-pointer"
                 >
                   Resend or Try Another Email
                 </button>
                 <Link
                   to="/login"
-                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition py-1"
+                  className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-indigo-600 hover:text-indigo-800 transition py-1"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" /> Back to Login
+                  <ArrowLeft className="w-4 h-4" /> Back to Login
                 </Link>
               </div>
             </div>
@@ -106,7 +105,7 @@ export const ForgotPasswordPage = () => {
                     onChange={(e) => setEmailOrUsername(e.target.value)}
                     placeholder="name@company.com or username"
                     autoComplete="email"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition"
+                    className="w-full h-11 pl-10 pr-4 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:bg-white transition"
                     required
                   />
                 </div>
@@ -115,7 +114,7 @@ export const ForgotPasswordPage = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2 transition disabled:opacity-60"
+                className="w-full h-11 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm shadow-indigo-600/20 flex items-center justify-center gap-2 transition disabled:opacity-60 cursor-pointer"
               >
                 {isSubmitting ? (
                   <>
@@ -133,9 +132,9 @@ export const ForgotPasswordPage = () => {
               <div className="pt-2 text-center">
                 <Link
                   to="/login"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-900 transition"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" /> Return to Login
+                  <ArrowLeft className="w-4 h-4" /> Return to Login
                 </Link>
               </div>
             </form>
