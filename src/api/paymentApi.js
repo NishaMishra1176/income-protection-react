@@ -1,91 +1,97 @@
-import axiosClient from './axiosClient';
+import { callBillingApi, getEffectiveUserId } from './billingClient';
 
 /**
- * Payment API for Razorpay Test Mode & Microservice Ledger Transactions
- * Proxied via Spring Cloud API Gateway (:8080) -> Billing-Ledger Service (:8082)
+ * Payment Management API wrapper (preserves full ApiResponse<T> envelope for existing checkout callers)
+ * Routes via API Gateway (:8080) with cached fallback to Billing & Ledger Service (:8082).
  */
 export const paymentApi = {
-  /**
-   * Create Razorpay payment order
-   * POST /api/v1/payments/create-order
-   */
-  createOrder: async ({ userId, policyId, subscriptionId, amount, currency = 'INR', description = '' }) => {
-    const parsedUserId = Number(userId);
-    const validUserId = (!isNaN(parsedUserId) && parsedUserId > 0) ? parsedUserId : 27;
-
-    const parsedPolicyId = Number(policyId);
-    const validPolicyId = (!isNaN(parsedPolicyId) && parsedPolicyId > 0) ? parsedPolicyId : 1;
-
-    const parsedAmount = Number(amount);
-    const validAmount = (!isNaN(parsedAmount) && parsedAmount > 0) ? parsedAmount : 299;
-
-    const response = await axiosClient.post('/api/v1/payments/create-order', {
-      userId: validUserId,
-      policyId: validPolicyId,
-      subscriptionId: subscriptionId && !isNaN(Number(subscriptionId)) ? Number(subscriptionId) : null,
-      amount: validAmount,
-      currency: currency || 'INR',
-      description: description || `Policy Premium Payment for User #${validUserId}`,
-    });
-    return response.data?.data || response.data;
+  createOrder: async (orderData) => {
+    const payload = {
+      idempotencyKey:
+        orderData.idempotencyKey ||
+        `ORD-${orderData.userId || 'U'}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      ...orderData,
+    };
+    const res = await callBillingApi((client) =>
+      client.post('/api/v1/payments/create-order', payload)
+    );
+    return res.data;
   },
 
-  /**
-   * Verify HMAC-SHA256 signature on backend and write CREDIT entry to Financial Ledger
-   * POST /api/v1/payments/verify
-   */
-  verifyPayment: async ({ razorpayOrderId, razorpayPaymentId, razorpaySignature }) => {
-    const response = await axiosClient.post('/api/v1/payments/verify', {
-      razorpayOrderId,
-      razorpayPaymentId,
-      razorpaySignature: razorpaySignature || 'test_signature',
-    });
-    return response.data?.data || response.data;
+  verifyPayment: async (verifyData) => {
+    const res = await callBillingApi((client) =>
+      client.post('/api/v1/payments/verify', verifyData)
+    );
+    return res.data;
   },
 
-  /**
-   * Record payment failure
-   * POST /api/v1/payments/fail/{orderId}
-   */
-  recordFailure: async (orderId, reason = 'Checkout dismissed or failed') => {
-    const response = await axiosClient.post(`/api/v1/payments/fail/${orderId}?reason=${encodeURIComponent(reason)}`);
-    return response.data?.data || response.data;
+  recordFailure: async (orderId, reason = 'Checkout dismissed or cancelled by user') => {
+    const res = await callBillingApi((client) =>
+      client.post(`/api/v1/payments/fail/${encodeURIComponent(orderId)}`, null, {
+        params: { reason },
+      })
+    );
+    return res.data;
   },
 
-  /**
-   * Get payment details by primary payment ID
-   * GET /api/v1/payments/{paymentId}
-   */
+  processDirectPayment: async (paymentData) => {
+    const res = await callBillingApi((client) =>
+      client.post('/api/v1/payments', paymentData)
+    );
+    return res.data;
+  },
+
+  updatePaymentStatus: async (paymentId, statusUpdate) => {
+    const res = await callBillingApi((client) =>
+      client.patch(`/api/v1/payments/${paymentId}/status`, statusUpdate)
+    );
+    return res.data;
+  },
+
+  refundPayment: async (paymentId, reason = 'Customer requested refund') => {
+    const res = await callBillingApi((client) =>
+      client.post(`/api/v1/payments/${paymentId}/refund`, null, {
+        params: { reason },
+      })
+    );
+    return res.data;
+  },
+
   getPaymentById: async (paymentId) => {
-    const response = await axiosClient.get(`/api/v1/payments/${paymentId}`);
-    return response.data?.data || response.data;
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/payments/${paymentId}`)
+    );
+    return res.data;
   },
 
-  /**
-   * Get payment history for a user
-   * GET /api/v1/payments/user/{userId}
-   */
-  getUserPayments: async (userId) => {
-    const response = await axiosClient.get(`/api/v1/payments/user/${userId}`);
-    return response.data?.data || response.data || [];
-  },
-
-  /**
-   * Get payment details by Razorpay Order ID
-   * GET /api/v1/payments/order/{orderId}
-   */
   getPaymentByOrderId: async (orderId) => {
-    const response = await axiosClient.get(`/api/v1/payments/order/${orderId}`);
-    return response.data?.data || response.data;
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/payments/order/${encodeURIComponent(orderId)}`)
+    );
+    return res.data;
   },
 
-  /**
-   * Compute authentic HMAC-SHA256 signature for test validation
-   * GET /api/v1/payments/demo/signature
-   */
+  getUserPayments: async (userId) => {
+    const resolvedId = getEffectiveUserId(userId);
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/payments/user/${resolvedId}`)
+    );
+    return res.data;
+  },
+
   getDemoSignature: async (orderId, paymentId) => {
-    const response = await axiosClient.get(`/api/v1/payments/demo/signature?orderId=${orderId}&paymentId=${paymentId}`);
-    return response.data?.data || response.data;
+    const res = await callBillingApi((client) =>
+      client.get('/api/v1/payments/demo/signature', {
+        params: { orderId, paymentId },
+      })
+    );
+    const body = res.data;
+    const sig = body?.data?.razorpaySignature || body?.razorpaySignature || body?.signature;
+    return {
+      ...body,
+      signature: sig,
+      razorpaySignature: sig,
+    };
   },
 };
 

@@ -224,7 +224,9 @@ export const FloatingSupportWidget = () => {
         {
           id: `e-${Date.now()}`,
           sender: 'ai',
-          text: 'Could not reach the support assistant right now. Please try again shortly.',
+          text: !getActiveSupportToken()
+            ? 'Connect a support account to use the live AI assistant. Use Connect above to sign in or create a support account.'
+            : 'The live AI assistant could not complete that request. Please try again shortly.',
           model: 'Support Assistant',
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           sources: [],
@@ -295,7 +297,9 @@ export const FloatingSupportWidget = () => {
                   Coverly Support AI
                 </p>
                 <p className="text-[11px] text-slate-300 truncate">
-                  {isServiceOnline
+                  {!hasToken
+                    ? 'Connect for live AI'
+                    : isServiceOnline
                     ? `${healthInfo?.gemini_model || 'Gemini RAG'} · Live`
                     : '24/7 Support Assistant'}
                 </p>
@@ -314,7 +318,7 @@ export const FloatingSupportWidget = () => {
                 title="Toggle RAG Knowledge Retrieval (use_rag)"
               >
                 <Database className="w-3 h-3" />
-                <span>RAG {useRag ? 'ON' : 'OFF'}</span>
+                <span>{hasToken ? `RAG ${useRag ? 'ON' : 'OFF'}` : 'SIGN IN'}</span>
               </button>
 
               {isAuthenticated && (

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import axiosClient from './axiosClient';
+import { callBillingApi } from './billingClient';
 import { MOCK_PLANS, MOCK_POLICIES } from '../data/mockData';
 import { calculateEstimatedPremium } from '../utils/formatters';
 
@@ -646,12 +647,14 @@ export const policyApi = {
    */
   calculatePremium: async ({ monthlySalary, riskCategory, coverageMonths, replacementRatio, planId = 1, employmentType = 'SALARIED' }) => {
     try {
-      const response = await axiosClient.post('/api/v1/billing/premium/calculate', {
-        planId: Number(planId) || 1,
-        monthlyIncome: Math.max(1000, Number(monthlySalary) || 50000),
-        tenureMonths: Number(coverageMonths) || 3,
-        employmentType: employmentType || 'SALARIED',
-      });
+      const response = await callBillingApi((client) =>
+        client.post('/api/v1/billing/premium/calculate', {
+          planId: Number(planId) || 1,
+          monthlyIncome: Math.max(1000, Number(monthlySalary) || 50000),
+          tenureMonths: Number(coverageMonths) || 3,
+          employmentType: employmentType || 'SALARIED',
+        })
+      );
       const data = response.data?.data || response.data;
       if (data && (data.finalPremium !== undefined || data.adjustedMonthlyPremium !== undefined)) {
         const monthlyBenefit = Number(data.coverageAmount || Math.round(Number(monthlySalary) * (replacementRatio || 0.65)));

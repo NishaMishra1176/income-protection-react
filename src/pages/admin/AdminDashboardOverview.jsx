@@ -27,6 +27,7 @@ export const AdminDashboardOverview = () => {
   const [policies, setPolicies] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
   const [claims, setClaims] = useState([]);
+  const [trialBalance, setTrialBalance] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -39,12 +40,14 @@ export const AdminDashboardOverview = () => {
           policyApi.getAllPoliciesAdmin(),
           billingApi.getAllSubscriptionsAdmin(),
           claimsApi.getAllClaims(),
+          billingApi.getTrialBalanceAdmin(),
         ]);
 
         if (usersRes.status === 'fulfilled') setUsers(usersRes.value || []);
         if (policiesRes.status === 'fulfilled') setPolicies(policiesRes.value || []);
         if (subsRes.status === 'fulfilled') setSubscriptions(subsRes.value?.data || subsRes.value || []);
         if (claimsRes.status === 'fulfilled') setClaims(claimsRes.value?.data || []);
+        if (tbRes.status === 'fulfilled') setTrialBalance(tbRes.value || null);
       } catch (err) {
         console.error('Failed to load admin overview data', err);
         setError('Notice: Backend services communicating with local cache.');
@@ -68,7 +71,7 @@ export const AdminDashboardOverview = () => {
     (sum, s) => sum + (Number(s.monthlyPremium) || 0),
     0
   );
-  const displayCollections = totalPremiumCollections > 0 ? totalPremiumCollections : 48500;
+  const displayCollections = trialBalance?.totalCredits ?? totalPremiumCollections;
 
   if (loading) {
     return (

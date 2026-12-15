@@ -23,7 +23,7 @@ import {
   FileText,
   ExternalLink,
 } from 'lucide-react';
-import chatbotApi from '../../api/chatbotApi';
+import chatbotApi, { getActiveSupportToken } from '../../api/chatbotApi';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 
@@ -362,7 +362,10 @@ export const UserSupportPage = () => {
       const errorMessage = {
         id: `ai-err-${Date.now()}`,
         sender: 'ai',
-        text: 'I apologize, but I encountered an error processing your query. Please try again or rephrase your question.',
+        text: !getActiveSupportToken()
+          ? 'Connect a support account to use the live AI assistant. Open the floating Support AI and choose Connect to sign in or create an account.'
+          : err?.response?.data?.detail || err?.response?.data?.message ||
+            'The live AI assistant could not complete that request. Please try again shortly.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, errorMessage]);

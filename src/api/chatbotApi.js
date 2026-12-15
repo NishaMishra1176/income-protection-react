@@ -206,55 +206,27 @@ export const chatbotApi = {
   async sendMessage(message, { useRag = true, userName = '' } = {}) {
     const token = getActiveSupportToken();
     const cleanName = (userName || '').trim();
-    if (token) {
-      try {
-        const payload = {
-          message,
-          use_rag: useRag,
-        };
-        if (cleanName) {
-          payload.user_name = cleanName;
-        }
-        const response = await requestWithFallback((c) =>
-          c.post('/api/v1/chat', payload)
-        );
-        if (response.data && response.data.response) {
-          return {
-            response: response.data.response,
-            model: response.data.model || 'gemini-3.5-flash-lite',
-            timestamp: response.data.timestamp || new Date().toISOString(),
-            rag_used: Boolean(response.data.rag_used),
-            sources: Array.isArray(response.data.sources) ? response.data.sources : [],
-            source: 'fastapi_gemini',
-          };
-        }
-      } catch (err) {
-        const status = err?.response?.status;
-        if (status === 401 || status === 403) {
-          return {
-            response: generateFallbackResponse(message),
-            model: 'Coverly Local Assistant (Sign in for live Gemini RAG)',
-            timestamp: new Date().toISOString(),
-            rag_used: false,
-            sources: [],
-            source: 'embedded_ai',
-            authRequired: true,
-          };
-        }
-        console.info('Chatbot backend fallback triggered:', err?.message);
-      }
+    if (!token) {
+      const error = new Error('Connect a support account to use the live AI assistant.');
+      error.code = 'CHAT_AUTH_REQUIRED';
+      throw error;
     }
 
+    const payload = { message, use_rag: useRag };
+    if (cleanName) payload.user_name = cleanName;
+
+    // Surface backend/model failures to the UI instead of silently returning canned text.
+    const response = await requestWithFallback((c) => c.post('/api/v1/chat', payload));
+    if (!response.data?.response) {
+      throw new Error('The AI service returned an empty response. Please try again.');
+    }
     return {
-      response: generateFallbackResponse(message),
-      model: token
-        ? 'Coverly Local Assistant (Backend Offline)'
-        : 'Coverly Local Assistant (Guest Preview)',
-      timestamp: new Date().toISOString(),
-      rag_used: false,
-      sources: [],
-      source: 'embedded_ai',
-      authRequired: !token,
+      response: response.data.response,
+      model: response.data.model || 'Gemini',
+      timestamp: response.data.timestamp || new Date().toISOString(),
+      rag_used: Boolean(response.data.rag_used),
+      sources: Array.isArray(response.data.sources) ? response.data.sources : [],
+      source: 'fastapi_gemini',
     };
   },
 

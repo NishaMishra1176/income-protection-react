@@ -24,28 +24,27 @@ export const PaymentHistoryPage = () => {
 
       let basePayments = pmtRes.data || [];
 
-      // Also retrieve live payments from MySQL payment_db via Payment Service (:8085)
+      // Retrieve live payments from Billing & Ledger Service (:8082)
       try {
-        const liveRes = await paymentApi.getUserPayments(1);
+        const liveRes = await paymentApi.getUserPayments();
         if (liveRes?.data && Array.isArray(liveRes.data) && liveRes.data.length > 0) {
           const formattedLive = liveRes.data.map((p) => ({
-            id: `TXN-RZP-${p.id}`,
-            invoiceNumber: p.receipt || `INV-RZP-${p.id}`,
-            policyId: `POL-${p.policyId}`,
-            planName: `Policy #${p.policyId} (Razorpay Verified)`,
+            id: p.transactionId || `TXN-${p.id}`,
+            invoiceNumber: p.razorpayOrderId || `INV-${p.id}`,
+            policyId: `POL-${p.policyId || p.subscriptionId || 1}`,
+            planName: p.description || `Policy #${p.policyId || p.subscriptionId || 1}`,
             amount: p.amount,
-            date: p.transactionDate ? p.transactionDate.split('T')[0] : p.createdAt?.split('T')[0],
-            method: `Razorpay (${p.paymentMethod || 'UPI'})`,
-            status: p.paymentStatus === 'SUCCESS' ? 'Paid' : p.paymentStatus,
+            date: p.createdAt?.split('T')[0],
+            method: p.paymentMethod || 'Razorpay',
+            status: p.status === 'SUCCESS' ? 'Paid' : p.status,
             razorpayPaymentId: p.razorpayPaymentId,
             razorpayOrderId: p.razorpayOrderId,
             receiptUrl: '#',
           }));
-          // Prepend live transactions from payment_db
           basePayments = [...formattedLive, ...basePayments];
         }
       } catch (err) {
-        console.warn('Notice from Payment Service (:8085):', err);
+        console.warn('Notice from Billing & Ledger Service (:8082):', err);
       }
 
       setPayments(basePayments);

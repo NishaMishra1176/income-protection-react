@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
 import paymentApi from '../../api/paymentApi';
+import { getEffectiveUserId } from '../../api/billingClient';
 
 const loadRazorpayScript = () => {
   return new Promise((resolve) => {
@@ -118,15 +119,20 @@ export const RazorpayCheckoutModal = ({
     if (!orderIdToUse) {
       try {
         const orderRes = await paymentApi.createOrder({
-          userId: user?.id || user?.userId || 27,
+          userId: getEffectiveUserId(user),
           policyId: activePlan.policyId || activePlan.id || 1,
           subscriptionId: activePlan.subscriptionId || (activePlan.subscriptionNumber ? activePlan.id : null),
           amount: amount,
           currency: 'INR',
           description: activePlan.description || `Monthly Premium for ${activePlan.name || activePlan.policyName || 'Insurance Plan'}${activePlan.subscriptionNumber ? ` (${activePlan.subscriptionNumber})` : ''}`,
         });
-        const fetchedOrderId = orderRes?.orderId || orderRes?.razorpayOrderId || orderRes?.data?.orderId;
-        const fetchedKeyId = orderRes?.razorpayKeyId || orderRes?.keyId || orderRes?.data?.razorpayKeyId;
+        // Billing & Ledger wraps its DTO in ApiResponse.data and names the ID
+        // razorpayOrderId. Normalize both the wrapper and legacy response aliases.
+        const orderData = orderRes?.data?.data ?? orderRes?.data ?? orderRes;
+        const fetchedOrderId =
+          orderData?.razorpayOrderId || orderData?.orderId || orderRes?.razorpayOrderId || orderRes?.orderId;
+        const fetchedKeyId =
+          orderData?.razorpayKeyId || orderData?.keyId || orderRes?.razorpayKeyId || orderRes?.keyId;
         if (fetchedOrderId) {
           orderIdToUse = fetchedOrderId;
           setRazorpayOrderId(fetchedOrderId);
@@ -140,7 +146,7 @@ export const RazorpayCheckoutModal = ({
         console.warn('Order creation notice:', err);
         setIsOrderInitializing(false);
         isSubmittingRef.current = false;
-        alert('Could not establish connection to Payment Service (Port 8085 via Gateway 8080).\n\nPlease verify services are running or use "Simulate Offline Payment".');
+        alert('Could not establish connection to Billing & Ledger Service (Port 8082 via Gateway 8080).\n\nPlease verify services are running or use "Simulate Offline Payment".');
         return;
       }
     }
@@ -258,14 +264,16 @@ export const RazorpayCheckoutModal = ({
     if (!activeOrderId) {
       try {
         const orderRes = await paymentApi.createOrder({
-          userId: user?.id || user?.userId || 27,
+          userId: getEffectiveUserId(user),
           policyId: activePlan.policyId || activePlan.id || 1,
           subscriptionId: activePlan.subscriptionId || (activePlan.subscriptionNumber ? activePlan.id : null),
           amount: amount,
           currency: 'INR',
           description: activePlan.description || `Monthly Premium for ${activePlan.name || activePlan.policyName || 'Insurance Plan'}${activePlan.subscriptionNumber ? ` (${activePlan.subscriptionNumber})` : ''}`,
         });
-        activeOrderId = orderRes?.orderId || orderRes?.razorpayOrderId || orderRes?.data?.orderId;
+        const orderData = orderRes?.data?.data ?? orderRes?.data ?? orderRes;
+        activeOrderId =
+          orderData?.razorpayOrderId || orderData?.orderId || orderRes?.razorpayOrderId || orderRes?.orderId;
         if (activeOrderId) setRazorpayOrderId(activeOrderId);
       } catch (e) {
         console.warn('Simulation order creation notice:', e);

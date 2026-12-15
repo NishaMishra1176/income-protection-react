@@ -1,238 +1,280 @@
-import axiosClient from './axiosClient';
-import { MOCK_PAYMENTS, MOCK_LEDGER } from '../data/mockData';
+import { callBillingApi, unwrapEnvelope, getEffectiveUserId } from './billingClient';
+
+const getCurrentUserId = (explicitId) => getEffectiveUserId(explicitId);
 
 export const billingApi = {
-  // ==========================================
-  // HEALTH & PLANS
-  // ==========================================
+  // =========================================================================
+  // 1. Health & Premium Plans (/api/v1/billing)
+  // =========================================================================
 
-  /**
-   * Health check for Billing & Ledger Service
-   * GET /api/v1/billing/health
-   */
   getHealth: async () => {
-    const response = await axiosClient.get('/api/v1/billing/health');
-    return response.data?.data || response.data;
+    const res = await callBillingApi((client) => client.get('/api/v1/billing/health'));
+    return unwrapEnvelope(res);
   },
 
-  /**
-   * Retrieve all premium plans
-   * GET /api/v1/billing/plans
-   */
   getPlans: async () => {
-    const response = await axiosClient.get('/api/v1/billing/plans');
-    return response.data?.data || response.data || [];
+    const res = await callBillingApi((client) => client.get('/api/v1/billing/plans'));
+    return unwrapEnvelope(res) || [];
   },
 
-  /**
-   * Calculate premium estimate using actuarial rules
-   * POST /api/v1/billing/premium/calculate
-   */
-  calculatePremium: async (calcData) => {
-    const response = await axiosClient.post('/api/v1/billing/premium/calculate', calcData);
-    return response.data?.data || response.data;
+  createPlan: async (planRequest) => {
+    const res = await callBillingApi((client) =>
+      client.post('/api/v1/billing/plans', planRequest)
+    );
+    return unwrapEnvelope(res);
   },
 
-  // ==========================================
-  // PAYMENT TRANSACTIONS (RAZORPAY & BILLING)
-  // ==========================================
-
-  /**
-   * Create Razorpay Payment Order (Test Mode)
-   * POST /api/v1/payments/create-order
-   * @param {Object} orderData - { userId, amount, subscriptionId, policyId, currency, description }
-   */
-  createPaymentOrder: async (orderData) => {
-    const response = await axiosClient.post('/api/v1/payments/create-order', {
-      userId: orderData.userId ? Number(orderData.userId) : null,
-      amount: Number(orderData.amount),
-      subscriptionId: orderData.subscriptionId ? Number(orderData.subscriptionId) : null,
-      policyId: orderData.policyId ? Number(orderData.policyId) : null,
-      currency: orderData.currency || 'INR',
-      description: orderData.description || 'Insurance Policy Premium',
-    });
-    return response.data?.data || response.data;
+  calculatePremium: async (calcRequest) => {
+    const res = await callBillingApi((client) =>
+      client.post('/api/v1/billing/premium/calculate', calcRequest)
+    );
+    return unwrapEnvelope(res);
   },
 
-  /**
-   * Verify Razorpay Payment Signature and write CREDIT entry to Financial Ledger
-   * POST /api/v1/payments/verify
-   * @param {Object} verifyData - { razorpayOrderId, razorpayPaymentId, razorpaySignature }
-   */
-  verifyPayment: async (verifyData) => {
-    const response = await axiosClient.post('/api/v1/payments/verify', {
-      razorpayOrderId: verifyData.razorpayOrderId,
-      razorpayPaymentId: verifyData.razorpayPaymentId,
-      razorpaySignature: verifyData.razorpaySignature || 'test_signature',
-    });
-    return response.data?.data || response.data;
+  // =========================================================================
+  // 2. Subscriptions (/api/v1/subscriptions)
+  // =========================================================================
+
+  createSubscription: async (subscriptionRequest) => {
+    const res = await callBillingApi((client) =>
+      client.post('/api/v1/subscriptions', subscriptionRequest)
+    );
+    return unwrapEnvelope(res);
   },
 
-  /**
-   * Record payment failure / checkout dismissal
-   * POST /api/v1/payments/fail/{orderId}
-   */
-  recordPaymentFailure: async (orderId, reason = 'Checkout dismissed by user') => {
-    const response = await axiosClient.post(`/api/v1/payments/fail/${orderId}?reason=${encodeURIComponent(reason)}`);
-    return response.data?.data || response.data;
+  getSubscriptionById: async (id) => {
+    const res = await callBillingApi((client) => client.get(`/api/v1/subscriptions/${id}`));
+    return unwrapEnvelope(res);
   },
 
-  /**
-   * Retrieve payment history for a specific user
-   * GET /api/v1/payments/user/{userId}
-   */
-  getUserPayments: async (userId) => {
-    try {
-      const response = await axiosClient.get(`/api/v1/payments/user/${userId}`);
-      const list = response.data?.data || response.data;
-      return { data: Array.isArray(list) ? list : [], isMock: false };
-    } catch (err) {
-      console.warn('getUserPayments notice:', err.message);
-      const token = localStorage.getItem('token');
-      if (token && token.startsWith('DEMO_JWT_')) {
-        return { data: MOCK_PAYMENTS, isMock: true };
-      }
-      return { data: [], isMock: false, error: err.message };
-    }
+  getUserSubscriptions: async (userId, status) => {
+    const params = status && status !== 'ALL' ? { status } : undefined;
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/subscriptions/user/${userId}`, { params })
+    );
+    return unwrapEnvelope(res) || [];
   },
 
-  /**
-   * Retrieve payment transaction details by ID
-   * GET /api/v1/payments/{paymentId}
-   */
-  getPaymentById: async (paymentId) => {
-    const response = await axiosClient.get(`/api/v1/payments/${paymentId}`);
-    return response.data?.data || response.data;
+  getActiveUserSubscriptions: async (userId) => {
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/subscriptions/user/${userId}/active`)
+    );
+    return unwrapEnvelope(res) || [];
   },
 
-  /**
-   * Compute valid HMAC-SHA256 signature helper for quick verification
-   * GET /api/v1/payments/demo/signature
-   */
-  getDemoSignature: async (orderId, paymentId) => {
-    const response = await axiosClient.get(`/api/v1/payments/demo/signature?orderId=${orderId}&paymentId=${paymentId}`);
-    return response.data?.data || response.data;
+  getExpiredUserSubscriptions: async (userId) => {
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/subscriptions/user/${userId}/expired`)
+    );
+    return unwrapEnvelope(res) || [];
   },
 
-  // ==========================================
-  // FINANCIAL LEDGER (IMMUTABLE AUDIT TRAIL)
-  // ==========================================
-
-  /**
-   * Retrieve immutable financial ledger entries for a user
-   * GET /api/v1/ledger/user/{userId}
-   */
-  getUserLedger: async (userId) => {
-    try {
-      const response = await axiosClient.get(`/api/v1/ledger/user/${userId}`);
-      const list = response.data?.data || response.data;
-      return { data: Array.isArray(list) ? list : [], isMock: false };
-    } catch (err) {
-      console.warn('getUserLedger notice:', err.message);
-      const token = localStorage.getItem('token');
-      if (token && token.startsWith('DEMO_JWT_')) {
-        return { data: MOCK_LEDGER, isMock: true };
-      }
-      return { data: [], isMock: false, error: err.message };
-    }
+  cancelSubscription: async (id, reason = 'Cancelled by user') => {
+    const res = await callBillingApi((client) =>
+      client.post(`/api/v1/subscriptions/${id}/cancel`, { reason })
+    );
+    return unwrapEnvelope(res);
   },
 
-  /**
-   * Retrieve all platform financial ledger entries (Admin)
-   * GET /api/v1/ledger/all
-   */
-  getAllLedgerAdmin: async () => {
-    try {
-      const response = await axiosClient.get('/api/v1/ledger/all');
-      const list = response.data?.data || response.data;
-      return { data: Array.isArray(list) ? list : [], isMock: false };
-    } catch (err) {
-      console.warn('getAllLedgerAdmin fallback notice:', err.message);
-      return { data: MOCK_LEDGER, isMock: true };
-    }
-  },
-
-  /**
-   * Retrieve ledger entry by Transaction ID
-   * GET /api/v1/ledger/{transactionId}
-   */
-  getLedgerByTransactionId: async (transactionId) => {
-    const response = await axiosClient.get(`/api/v1/ledger/${transactionId}`);
-    return response.data?.data || response.data;
-  },
-
-  // ==========================================
-  // SUBSCRIPTIONS (BILLING CYCLES & ACTIVE COVERAGE)
-  // ==========================================
-
-  /**
-   * Retrieve all platform subscriptions (Admin)
-   * GET /api/v1/subscriptions/all
-   */
   getAllSubscriptionsAdmin: async () => {
-    let list = [];
-    try {
-      const response = await axiosClient.get('/api/v1/subscriptions/all');
-      const payload = response.data?.data || response.data;
-      if (Array.isArray(payload)) list = payload;
-    } catch (err) {
-      console.warn('getAllSubscriptionsAdmin fallback notice:', err.message);
-    }
+    const res = await callBillingApi((client) => client.get('/api/v1/subscriptions/all'));
+    return unwrapEnvelope(res) || [];
+  },
 
-    try {
-      const stored = localStorage.getItem('coverly_user_subscriptions');
-      if (stored) {
-        const localSubs = JSON.parse(stored);
-        if (Array.isArray(localSubs)) {
-          const seen = new Set(list.map((s) => s.subscriptionNumber || s.id));
-          for (const s of localSubs) {
-            if (!seen.has(s.subscriptionNumber || s.id)) {
-              list.unshift(s);
-              seen.add(s.subscriptionNumber || s.id);
-            }
-          }
+  // =========================================================================
+  // 3. Payments & Razorpay (/api/v1/payments)
+  // =========================================================================
+
+  createPaymentOrder: async (orderRequest) => {
+    const res = await callBillingApi((client) =>
+      client.post('/api/v1/payments/create-order', orderRequest)
+    );
+    return unwrapEnvelope(res);
+  },
+
+  verifyPayment: async (verifyRequest) => {
+    const res = await callBillingApi((client) =>
+      client.post('/api/v1/payments/verify', verifyRequest)
+    );
+    return unwrapEnvelope(res);
+  },
+
+  recordPaymentFailure: async (orderId, reason = 'Payment failed or cancelled by user') => {
+    const res = await callBillingApi((client) =>
+      client.post(`/api/v1/payments/fail/${encodeURIComponent(orderId)}`, null, {
+        params: { reason },
+      })
+    );
+    return unwrapEnvelope(res);
+  },
+
+  processDirectPayment: async (paymentRequest) => {
+    const res = await callBillingApi((client) =>
+      client.post('/api/v1/payments', paymentRequest)
+    );
+    return unwrapEnvelope(res);
+  },
+
+  updatePaymentStatus: async (paymentId, statusUpdate) => {
+    const res = await callBillingApi((client) =>
+      client.patch(`/api/v1/payments/${paymentId}/status`, statusUpdate)
+    );
+    return unwrapEnvelope(res);
+  },
+
+  refundPayment: async (paymentId, reason = 'Customer requested refund') => {
+    const res = await callBillingApi((client) =>
+      client.post(`/api/v1/payments/${paymentId}/refund`, null, {
+        params: { reason },
+      })
+    );
+    return unwrapEnvelope(res);
+  },
+
+  getPaymentById: async (paymentId) => {
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/payments/${paymentId}`)
+    );
+    return unwrapEnvelope(res);
+  },
+
+  getPaymentByOrderId: async (orderId) => {
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/payments/order/${encodeURIComponent(orderId)}`)
+    );
+    return unwrapEnvelope(res);
+  },
+
+  getUserPayments: async (userId) => {
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/payments/user/${userId}`)
+    );
+    return unwrapEnvelope(res) || [];
+  },
+
+  getDemoSignature: async (orderId, paymentId) => {
+    const res = await callBillingApi((client) =>
+      client.get('/api/v1/payments/demo/signature', {
+        params: { orderId, paymentId },
+      })
+    );
+    const data = unwrapEnvelope(res);
+    return data
+      ? {
+          ...data,
+          signature: data.razorpaySignature || data.signature,
         }
-      }
-    } catch (e) {}
-
-    return { data: list, isMock: false };
+      : data;
   },
 
-  /**
-   * Retrieve subscriptions for a specific user
-   * GET /api/v1/subscriptions/user/{userId}
-   */
-  getUserSubscriptions: async (userId, status = null) => {
+  // =========================================================================
+  // 4. Double-Entry Financial Ledger (/api/v1/ledger)
+  // =========================================================================
+
+  getUserLedger: async (userId) => {
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/ledger/user/${userId}`)
+    );
+    return unwrapEnvelope(res) || [];
+  },
+
+  getUserLedgerSummary: async (userId) => {
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/ledger/user/${userId}/summary`)
+    );
+    return unwrapEnvelope(res);
+  },
+
+  getLedgerByTransactionId: async (transactionId) => {
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/ledger/${encodeURIComponent(transactionId)}`)
+    );
+    return unwrapEnvelope(res);
+  },
+
+  getLedgerByEntryId: async (entryId) => {
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/ledger/entry/${encodeURIComponent(entryId)}`)
+    );
+    return unwrapEnvelope(res);
+  },
+
+  getJournalByTransactionId: async (transactionId) => {
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/ledger/journal/transaction/${encodeURIComponent(transactionId)}`)
+    );
+    return unwrapEnvelope(res);
+  },
+
+  getJournalByNumber: async (journalNumber) => {
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/ledger/journals/${encodeURIComponent(journalNumber)}`)
+    );
+    return unwrapEnvelope(res);
+  },
+
+  createJournalAdmin: async (journalRequest) => {
+    const res = await callBillingApi((client) =>
+      client.post('/api/v1/ledger/journals', journalRequest)
+    );
+    return unwrapEnvelope(res);
+  },
+
+  getAllJournalsAdmin: async () => {
+    const res = await callBillingApi((client) => client.get('/api/v1/ledger/journals'));
+    return unwrapEnvelope(res) || [];
+  },
+
+  getChartOfAccountsAdmin: async () => {
+    const res = await callBillingApi((client) => client.get('/api/v1/ledger/accounts'));
+    return unwrapEnvelope(res) || [];
+  },
+
+  getAccountStatementAdmin: async (accountCode) => {
+    const res = await callBillingApi((client) =>
+      client.get(`/api/v1/ledger/accounts/${encodeURIComponent(accountCode)}/statement`)
+    );
+    return unwrapEnvelope(res) || [];
+  },
+
+  getTrialBalanceAdmin: async () => {
+    const res = await callBillingApi((client) =>
+      client.get('/api/v1/ledger/trial-balance')
+    );
+    return unwrapEnvelope(res);
+  },
+
+  getAllLedgerAdmin: async () => {
+    const res = await callBillingApi((client) => client.get('/api/v1/ledger/all'));
+    return unwrapEnvelope(res) || [];
+  },
+
+  // =========================================================================
+  // 5. Backwards-Compatibility Helpers
+  // =========================================================================
+
+  payPremium: async (payload) => {
+    return billingApi.createPaymentOrder(payload);
+  },
+
+  getPayments: async (userId) => {
     try {
-      const params = status && status !== 'ALL' ? { status } : {};
-      const response = await axiosClient.get(`/api/v1/subscriptions/user/${userId}`, { params });
-      const list = response.data?.data || response.data;
-      return { data: Array.isArray(list) ? list : [], isMock: false };
-    } catch (err) {
-      console.warn('getUserSubscriptions fallback notice:', err.message);
-      return { data: [], isMock: true };
+      const uid = getCurrentUserId(userId);
+      const data = await billingApi.getUserPayments(uid);
+      return { data: Array.isArray(data) ? data : [], isMock: false };
+    } catch {
+      return { data: [], isMock: false };
     }
   },
 
-  /**
-   * Cancel an active subscription
-   * POST /api/v1/subscriptions/{id}/cancel
-   */
-  cancelSubscription: async (subscriptionId, reason = 'Cancelled by user') => {
-    const response = await axiosClient.post(`/api/v1/subscriptions/${subscriptionId}/cancel`, { reason });
-    return response.data?.data || response.data;
-  },
-
-  /**
-   * Backward-compatibility helper for paying simulated premium
-   */
-  payPremium: async (paymentDetails) => {
-    return billingApi.createPaymentOrder({
-      userId: paymentDetails.userId || 1,
-      amount: paymentDetails.amount || 299,
-      policyId: paymentDetails.policyId,
-      description: paymentDetails.planName || 'Monthly Premium Payment',
-    });
+  getLedgerEntries: async (userId) => {
+    try {
+      const uid = getCurrentUserId(userId);
+      const data = await billingApi.getUserLedger(uid);
+      return { data: Array.isArray(data) ? data : [], isMock: false };
+    } catch {
+      return { data: [], isMock: false };
+    }
   },
 };
 

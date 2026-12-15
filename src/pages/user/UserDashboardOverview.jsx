@@ -17,6 +17,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import policyApi from '../../api/policyApi';
 import claimsApi from '../../api/claimsApi';
+import billingApi from '../../api/billingApi';
+import { getEffectiveUserId } from '../../api/billingClient';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import MetricCard from '../../components/common/MetricCard';
@@ -32,17 +34,20 @@ export const UserDashboardOverview = () => {
   const [activePolicies, setActivePolicies] = useState([]);
   const [availablePlans, setAvailablePlans] = useState([]);
   const [myClaims, setMyClaims] = useState([]);
+  const [ledgerSummary, setLedgerSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [payingSub, setPayingSub] = useState(null);
 
   const fetchUserData = async () => {
     setLoading(true);
+    const resolvedUserId = getEffectiveUserId(user);
     try {
-      const [myPoliciesRes, activePlansRes, myClaimsRes] = await Promise.allSettled([
+      const [myPoliciesRes, activePlansRes, myClaimsRes, ledgerRes] = await Promise.allSettled([
         policyApi.getMySubscriptions(user),
         policyApi.getActivePolicies(),
-        claimsApi.getMyClaims(null, user?.id || user?.userId),
+        claimsApi.getMyClaims(null, resolvedUserId),
+        billingApi.getUserLedgerSummary(resolvedUserId),
       ]);
 
       if (myPoliciesRes.status === 'fulfilled') {
@@ -53,6 +58,9 @@ export const UserDashboardOverview = () => {
       }
       if (myClaimsRes.status === 'fulfilled') {
         setMyClaims(myClaimsRes.value?.data || []);
+      }
+      if (ledgerRes.status === 'fulfilled') {
+        setLedgerSummary(ledgerRes.value || null);
       }
     } catch (err) {
       console.error('Failed to load user overview', err);
@@ -182,9 +190,13 @@ export const UserDashboardOverview = () => {
           color="indigo"
         />
         <MetricCard
-          title="Monthly Premium"
-          value={formatCurrency(totalMonthlyPremium > 0 ? totalMonthlyPremium : 0)}
-          subtitle="AutoPay / Direct Debit"
+          title="Escrow Balance"
+          value={formatCurrency(ledgerSummary?.currentBalance ?? totalMonthlyPremium)}
+          subtitle={
+            ledgerSummary
+              ? `${ledgerSummary.entryCount || 0} ledger entries`
+              : `${formatCurrency(totalMonthlyPremium)}/mo due`
+          }
           icon={Calendar}
           color="teal"
         />

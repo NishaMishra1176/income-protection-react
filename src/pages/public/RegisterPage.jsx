@@ -32,12 +32,13 @@ export const RegisterPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [clientError, setClientError] = useState('');
 
-  const { register, authError } = useAuth();
+  const { register } = useAuth();
   const { showToast } = useNotification();
   const navigate = useNavigate();
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
+    setClientError('');
   };
 
   const handlePrefill = () => {
@@ -109,6 +110,11 @@ export const RegisterPage = () => {
     'w-full h-11 px-3.5 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:bg-white transition';
   const inputIconClass =
     'w-full h-11 pl-10 pr-4 bg-slate-50/70 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:bg-white transition';
+  // Keep this notice tied to this form submission so editing the form clears it.
+  const registrationError = clientError;
+  const emailAlreadyRegistered = /email.*(already registered|already exists|already taken|duplicate)|(already registered|already exists|already taken).*email/i.test(registrationError);
+  const usernameAlreadyTaken = /username.*(already registered|already exists|already taken|duplicate)|(already registered|already exists|already taken).*username/i.test(registrationError);
+  const accountAlreadyExists = emailAlreadyRegistered;
 
   return (
     <div className="min-h-[calc(100vh-72px)] flex items-center justify-center p-4 sm:p-6 lg:p-10 bg-grid-slate">
@@ -183,12 +189,37 @@ export const RegisterPage = () => {
               </button>
             </div>
 
-            {(clientError || authError) && (
-              <div className="mb-5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-3 animate-fade-in">
+            {registrationError && (
+              <div
+                className={`mb-5 p-4 rounded-xl border text-xs flex items-start gap-3 animate-fade-in ${
+                  accountAlreadyExists
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : 'bg-rose-50 border-rose-200 text-rose-800'
+                }`}
+                role="alert"
+                aria-live="polite"
+              >
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                 <div className="space-y-0.5 flex-1">
-                  <p className="font-bold text-rose-950">Registration Notice</p>
-                  <p className="text-rose-800 leading-relaxed">{clientError || authError}</p>
+                  <p className="font-bold">
+                    {emailAlreadyRegistered
+                      ? 'Account already exists'
+                      : usernameAlreadyTaken
+                        ? 'Username already taken'
+                        : 'Registration Notice'}
+                  </p>
+                  <p className="leading-relaxed">{registrationError}</p>
+                  {usernameAlreadyTaken && (
+                    <p className="pt-1">Choose a different username, then submit the form again. Your email can stay the same.</p>
+                  )}
+                  {accountAlreadyExists && (
+                    <p className="pt-1">
+                      Sign in to your existing account, or use a different email address.{' '}
+                      <Link to="/login" className="font-bold underline underline-offset-2 hover:text-indigo-700">
+                        Go to sign in
+                      </Link>
+                    </p>
+                  )}
                 </div>
               </div>
             )}

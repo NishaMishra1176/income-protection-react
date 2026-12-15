@@ -23,7 +23,7 @@ import { formatCurrency } from '../../utils/formatters';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 
 export const UserSubmitClaimPage = () => {
-  const { user } = useAuth();
+  const { user, isDemoUser } = useAuth();
   const [policies, setPolicies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [serviceLive, setServiceLive] = useState(false);
@@ -155,6 +155,15 @@ export const UserSubmitClaimPage = () => {
     e.preventDefault();
     setFormError('');
 
+    // Demo/offline tokens are intentionally not sent to the secured Claims API.
+    // Stop here with a useful explanation instead of surfacing a backend 401.
+    if (isDemoUser || localStorage.getItem('token')?.startsWith('DEMO_JWT_')) {
+      setFormError(
+        'You are signed in with a demo account. Claims require a real account: sign out, then sign in with your registered account while the services are running.'
+      );
+      return;
+    }
+
     if (!formData.jobLossDate) {
       setFormError('Please select the date when the involuntary job loss incident occurred.');
       return;
@@ -270,6 +279,13 @@ export const UserSubmitClaimPage = () => {
         <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2.5">
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
           <span>{formError}</span>
+        </div>
+      )}
+
+      {(isDemoUser || localStorage.getItem('token')?.startsWith('DEMO_JWT_')) && (
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
+          Demo/offline sessions cannot submit claims to the secured Claims service. Sign out
+          and sign in with a registered account to submit a real claim.
         </div>
       )}
 
